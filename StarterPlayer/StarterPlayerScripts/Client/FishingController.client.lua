@@ -22,12 +22,13 @@ end
 
 local gui = UIComponents.CreateScreenGui("FishingGui", player:WaitForChild("PlayerGui", 10))
 local tensionBar = UIComponents.CreateTensionBar(gui)
-local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.145, 0.085), UDim2.fromScale(0.915, 0.885), "primary")
+local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.145, 0.085), UDim2.fromScale(0.83, 0.72), "primary")
 local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.19, 0.085), UDim2.fromScale(0.5, 0.795), "danger")
 pullButton.Visible = false
 
 local bobber: Part? = nil
 local linePart: Part? = nil
+local rodPart: Part? = nil
 local castActive = false
 local reeling = false
 local holding = false
@@ -40,6 +41,10 @@ local function clearVisual()
 	if linePart then
 		linePart:Destroy()
 		linePart = nil
+	end
+	if rodPart then
+		rodPart:Destroy()
+		rodPart = nil
 	end
 end
 
@@ -69,14 +74,25 @@ local function showBobber(targetPos: Vector3)
 	linePart.Color = Color3.fromRGB(235, 235, 235)
 	linePart.Material = Enum.Material.SmoothPlastic
 	linePart.Parent = Workspace
+	rodPart = Instance.new("Part")
+	rodPart.Name = "Joran"
+	rodPart.Anchored = true
+	rodPart.CanCollide = false
+	rodPart.Color = Color3.fromRGB(90, 60, 35)
+	rodPart.Material = Enum.Material.Wood
+	rodPart.Parent = Workspace
 end
 
 RunService.RenderStepped:Connect(function()
-	if bobber and linePart then
+	if bobber and linePart and rodPart then
 		local character = player.Character
 		local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
 		if hand then
-			local from = hand.Position + Vector3.new(0, 1.5, 0)
+			local handPos = hand.Position
+			local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
+			rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
+			rodPart.CFrame = CFrame.lookAt((handPos + tip) / 2, tip)
+			local from = tip
 			local to = bobber.Position
 			local mid = (from + to) / 2
 			linePart.Size = Vector3.new(0.05, 0.05, (to - from).Magnitude)
