@@ -22,7 +22,7 @@ end
 
 local gui = UIComponents.CreateScreenGui("FishingGui", player:WaitForChild("PlayerGui", 10))
 local tensionBar = UIComponents.CreateTensionBar(gui)
-local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.145, 0.085), UDim2.fromScale(0.83, 0.72), "primary")
+local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.145, 0.085), UDim2.fromScale(0.83, 0.615), "primary")
 local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.19, 0.085), UDim2.fromScale(0.5, 0.795), "danger")
 pullButton.Visible = false
 
@@ -87,7 +87,8 @@ RunService.RenderStepped:Connect(function()
 	if bobber and linePart and rodPart then
 		local character = player.Character
 		local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
-		if hand then
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		if hand and root then
 			local handPos = hand.Position
 			local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
 			rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
