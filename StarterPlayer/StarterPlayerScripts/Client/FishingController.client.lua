@@ -22,8 +22,8 @@ end
 
 local gui = UIComponents.CreateScreenGui("FishingGui", player:WaitForChild("PlayerGui", 10))
 local tensionBar = UIComponents.CreateTensionBar(gui)
-local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.24, 0.09), UDim2.fromScale(0.86, 0.82))
-local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.3, 0.12), UDim2.fromScale(0.5, 0.76))
+local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.17, 0.07), UDim2.fromScale(0.9, 0.88))
+local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.22, 0.09), UDim2.fromScale(0.5, 0.78))
 pullButton.Visible = false
 
 local bobber: Part? = nil
