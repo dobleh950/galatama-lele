@@ -17,8 +17,8 @@ jobs:
             echo "== $NAME ($PRICE Robux) =="
             CODE=$(curl -s -o resp.json -w "%{http_code}" -X POST \
               "https://apis.roblox.com/developer-products/v2/universes/${ROBLOX_UNIVERSE_ID}/developer-products" \
-              -H "x-api-key: ${ROBLOX_API_KEY}" -H "Content-Type: application/json" \
-              -d "{\"name\":\"$NAME\",\"description\":\"Top-Up $NAME GALATAMA: LELE\",\"priceInRobux\":$PRICE}")
+              -H "x-api-key: ${ROBLOX_API_KEY}" \
+              -F "request={\"name\":\"$NAME\",\"description\":\"Top-Up $NAME GALATAMA: LELE\",\"priceInRobux\":$PRICE};type=application/json")
             echo "v2 HTTP $CODE"; cat resp.json; echo
             if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
               CODE=$(curl -s -o resp.json -w "%{http_code}" -X POST \
