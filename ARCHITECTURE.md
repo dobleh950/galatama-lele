@@ -61,20 +61,20 @@ DefaultData = {
 ```
 
 ## 6. ATURAN INTI EKONOMI, SESI & GAMEPLAY
-1. **Penyimpanan Koin Integer (Anti-Bug Desimal):** Semua transaksi di server memakai satuan integer `x10` (`5` unit = `0.5 Koin`, `10` unit = `1.0 Koin`). Tampilan UI wajib memformat angka dengan `string.format("%.1f", coins / 10)`.
+1. **Mata Uang & Penyimpanan Integer (Anti-Bug Desimal):** Nama mata uang resmi game adalah **Perak**. Variabel DataStore tetap `Coins` dan disimpan dalam satuan integer `x10` (`5` unit = `0.5 Perak`, `10` unit = `1.0 Perak`, modal awal `100` unit = `10.0 Perak`). Leaderstats dan seluruh UI wajib menampilkan label `Perak` dengan format `string.format("%.1f Perak", coins / 10)`.
 2. **Harga Item & Jual Ikan (dalam unit):**
-   - Gear Awal: `Joran Patis` (`50` unit / `5.0 Koin`), `Senar Standar` (`20` unit / `2.0 Koin`), `Umpan Cacing 5x` (`20` unit / `2.0 Koin`).
-   - Gear Lanjutan: `Umpan Pelet 10x` (`20` unit / `2.0 Koin`), `Essen Oplosan` (`50` unit / `5.0 Koin`), `Joran Fiber` (`350` unit / `35.0 Koin`), `Joran Karbon` (`1200` unit / `120.0 Koin`), `Joran Keramat` (`3500` unit / `350.0 Koin`).
-   - Lapak Pojokan: Sewa per sesi `150` unit (`15.0 Koin`), Hak Milik Permanen `2500` unit (`250.0 Koin`).
-   - Hasil Jual: Sampah `0` unit, Lele Kecil `5` unit (`0.5 Koin`), Lele Sedang `10` unit (`1.0 Koin`), Lele Babon (>8kg) `20–30` unit (`2.0–3.0 Koin`), `Ikan Pita` `100` unit (`10.0 Koin`).
+   - Gear Awal: `Joran Patis` (`50` unit / `5.0 Perak`), `Senar Standar` (`20` unit / `2.0 Perak`), `Umpan Cacing 5x` (`20` unit / `2.0 Perak`).
+   - Gear Lanjutan: `Umpan Pelet 10x` (`20` unit / `2.0 Perak`), `Essen Oplosan` (`50` unit / `5.0 Perak`), `Joran Fiber` (`350` unit / `35.0 Perak`), `Joran Karbon` (`1200` unit / `120.0 Perak`), `Joran Keramat` (`3500` unit / `350.0 Perak`).
+   - Lapak Pojokan: Sewa per sesi `150` unit (`15.0 Perak`), Hak Milik Permanen `2500` unit (`250.0 Perak`).
+   - Hasil Jual: Sampah `0` unit, Lele Kecil `5` unit (`0.5 Perak`), Lele Sedang `10` unit (`1.0 Perak`), Lele Babon (>8kg) `20–30` unit (`2.0–3.0 Perak`), `Ikan Pita` `100` unit (`10.0 Perak`).
 3. **Siklus Waktu Sesi (`SessionManager`):**
-   - `WAITING` (300 detik / 5 menit): Pendaftaran tiket Galatama (`10` unit / `1.0 Koin`) & sewa `Lapak Pojokan` (`150` unit). Pemain yang ingin memancing di fase ini wajib membayar tiket **Mancing Harian** (`5` unit / `0.5 Koin`) dengan tingkat kesulitan tinggi: peluang tangkapan `45%` sampah (`0` unit), `45%` lele kecil (`5` unit), `10%` lele sedang (`10` unit), `0%` Lele Babon/Ikan Pita, dan jeda gigitan lambat (`15–25` detik).
+   - `WAITING` (300 detik / 5 menit): Pendaftaran tiket Galatama (`10` unit / `1.0 Perak`) & sewa `Lapak Pojokan` (`150` unit / `15.0 Perak`). Pemain yang ingin memancing di fase ini wajib membayar tiket **Mancing Harian** (`5` unit / `0.5 Perak`) dengan tingkat kesulitan tinggi: peluang tangkapan `45%` sampah (`0` unit), `45%` lele kecil (`5` unit), `10%` lele sedang (`10` unit), `0%` Lele Babon/Ikan Pita, dan jeda gigitan lambat (`15–25` detik).
    - `ACTIVE` (480 detik / 8 menit): Lomba Galatama resmi berjalan, papan skor Juara Induk & Prestasi aktif, `Ikan Pita` muncul di pertengahan waktu (jika peserta >= 4), dan `FreeRodSessionsLeft` berkurang 1 bagi peserta terdaftar.
-   - `RESULTS` (15 detik): Tampilkan papan pemenang, distribusi hadiah koin dinamis, lalu reset ke `WAITING`.
+   - `RESULTS` (15 detik): Tampilkan papan pemenang, distribusi hadiah Perak dinamis, lalu reset ke `WAITING`.
 4. **Skala Hadiah Dinamis (1–15 Pemain):** Sesi lomba otomatis berjalan meski hanya ada 1 peserta. Hadiah juara berskala sesuai jumlah peserta aktif ronde tersebut:
-   - `1–2 peserta`: Juara dapat `10–20` unit (`1.0–2.0 Koin`).
-   - `3–6 peserta`: Juara dapat `30–40` unit (`3.0–4.0 Koin`).
-   - `7–15 peserta`: Juara penuh `50–80` unit (`5.0–8.0 Koin`) dibagi Juara Induk & Juara Prestasi.
+   - `1–2 peserta`: Juara dapat `10–20` unit (`1.0–2.0 Perak`).
+   - `3–6 peserta`: Juara dapat `30–40` unit (`3.0–4.0 Perak`).
+   - `7–15 peserta`: Juara penuh `50–80` unit (`5.0–8.0 Perak`) dibagi Juara Induk & Juara Prestasi.
 5. **Durability Joran Gratis:** `Joran Patis` hanya bertahan `15 sesi` lomba Galatama. Setelah habis dan pemain belum memiliki `Joran Fiber`, pemain otomatis mendapat `Joran Pinjaman Panitia` (stats terendah, anti soft-lock). `Joran Fiber` ke atas bersifat permanen.
 6. **Nyangkul Cacing:** Gratis di `DigSpots`, dapat `1–2` cacing per gali, ditolak jika `Baits.cacing >= 5`. Titik galian langsung berpindah posisi acak setelah digali.
-7. **Monetisasi Robux:** Hanya Developer Products untuk Top-Up Koin (`200`, `750`, `2600`, `8000` unit / setara `20`, `75`, `260`, `800` Koin).
+7. **Monetisasi Robux:** Hanya Developer Products untuk Top-Up Perak (`200`, `750`, `2600`, `8000` unit / setara `20`, `75`, `260`, `800` Perak).
