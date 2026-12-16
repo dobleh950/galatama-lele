@@ -60,7 +60,52 @@ local function spawnProp(assetId: number, fallbackName: string, size: Vector3, c
 	return makePart(fallbackName, size, cframe, color, Enum.Material.SmoothPlastic, parent)
 end
 
+local assetCache: { [number]: Instance } = {}
+local function loadAssetCached(assetId: number): Instance?
+	if not assetId or assetId == 0 then
+		return nil
+	end
+	if assetCache[assetId] then
+		return assetCache[assetId]
+	end
+	local ok, model = pcall(function()
+		return InsertService:LoadAsset(assetId)
+	end)
+	if ok and model then
+		assetCache[assetId] = model
+		return model
+	end
+	return nil
+end
+
+local function cloneAsset(assetId: number, name: string, cframe: CFrame, parent: Instance): Instance?
+	local template = loadAssetCached(assetId)
+	if not template then
+		return nil
+	end
+	local clone = template:Clone()
+	clone.Name = name
+	clone.Parent = parent
+	for _, descendant in ipairs(clone:GetDescendants()) do
+		if descendant:IsA("BasePart") then
+			descendant.Anchored = true
+		end
+	end
+	if clone:IsA("Model") then
+		clone:PivotTo(cframe)
+	elseif clone:IsA("BasePart") then
+		clone.CFrame = cframe
+	end
+	return clone
+end
+
 local function build()
+
+-- Model ikan resmi ke ReplicatedStorage/Assets/CatfishModel (jika ID terverifikasi ada).
+local assetsFolder = ReplicatedStorage:FindFirstChild("Assets") or Instance.new("Folder")
+assetsFolder.Name = "Assets"
+assetsFolder.Parent = ReplicatedStorage
+cloneAsset(AssetIds.Catfish or AssetIds.ModelLele, "CatfishModel", CFrame.new(0, -50, 0), assetsFolder)
 	-- Bersihkan hasil build lama (server restart / re-run di Studio).
 	for _, name in ipairs({ "PondZone", "Lapaks", "DigSpots", "EmpangDecor" }) do
 		local old = Workspace:FindFirstChild(name)
@@ -134,12 +179,23 @@ local function build()
 			text.Parent = gui
 
 			-- Kursi + ember tiap lapak (AssetId / fallback)
-			spawnProp(AssetIds.KursiPlastik, "Kursi", Vector3.new(2.2, 2.6, 2.2),
-				CFrame.new(x, 2.3, row.z - row.facing * 1.5) * CFrame.Angles(0, yaw, 0),
-				Color3.fromRGB(180, 45, 40), lapak)
-			spawnProp(AssetIds.Ember, "Ember", Vector3.new(1.8, 1.8, 1.8),
-				CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5),
-				Color3.fromRGB(45, 95, 160), lapak)
+			local kursiCf = CFrame.new(x, 2.3, row.z - row.facing * 1.5) * CFrame.Angles(0, yaw, 0)
+			if not cloneAsset(AssetIds.Chair or AssetIds.KursiPlastik, "Kursi", kursiCf, lapak) then
+				spawnProp(0, "Kursi", Vector3.new(2.2, 2.6, 2.2), kursiCf, Color3.fromRGB(180, 45, 40), lapak)
+			end
+			local seat = Instance.new("Seat")
+			seat.Name = "Seat"
+			seat.Size = Vector3.new(2, 0.4, 2)
+			seat.CFrame = kursiCf * CFrame.new(0, 0.6, 0)
+			seat.Anchored = true
+			seat.Transparency = 1
+			seat.CanCollide = false
+			seat.Disabled = false
+			seat.Parent = lapak
+			local emberCf = CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5)
+			if not cloneAsset(AssetIds.Bucket or AssetIds.Ember, "Ember", emberCf, lapak) then
+				spawnProp(0, "Ember", Vector3.new(1.8, 1.8, 1.8), emberCf, Color3.fromRGB(45, 95, 160), lapak)
+			end
 		end
 	end
 
@@ -153,6 +209,11 @@ local function build()
 			CFrame.new(x, 0.3, POND_WIDTH / 2 + 24),
 			Color3.fromRGB(74, 54, 36), Enum.Material.Ground, digSpots)
 		spot:SetAttribute("SpotId", i)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Nyangkul Cacing"
+		prompt.ObjectText = "Tanah Gembur"
+		prompt.MaxActivationDistance = 16
+		prompt.Parent = spot
 	end
 
 	-- Lampu gantung kuning hangat di atas kedua deret lapak
@@ -177,3 +238,9 @@ local function build()
 end
 
 build()
+
+-- Model ikan resmi ke ReplicatedStorage/Assets/CatfishModel (jika ID terverifikasi ada).
+local assetsFolder = ReplicatedStorage:FindFirstChild("Assets") or Instance.new("Folder")
+assetsFolder.Name = "Assets"
+assetsFolder.Parent = ReplicatedStorage
+cloneAsset(AssetIds.Catfish or AssetIds.ModelLele, "CatfishModel", CFrame.new(0, -50, 0), assetsFolder)

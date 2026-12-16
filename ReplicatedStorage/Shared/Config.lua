@@ -103,8 +103,13 @@ Config.PrizeScale = {
 }
 
 -- Placeholder AssetId prop (0 = belum diisi; dilarang rakit Part mentah, ARCHITECTURE.md S1)
+-- Model resmi Roblox (CreatorId 1, AssetTypeId 10) terverifikasi via economy API 17 Des 2026.
+-- Bucket/Catfish: toolbox creatorTargetId=1 hasil 0 untuk bucket/catfish/fish, tetap 0 (jangan tebak).
 Config.AssetIds = {
-	KursiPlastik = 0,
+	Chair = 56449487, -- "Dining Chair" oleh Roblox
+	Bucket = 0,
+	Catfish = 0,
+	KursiPlastik = 56449487,
 	Ember = 0,
 	ModelLele = 0,
 }
