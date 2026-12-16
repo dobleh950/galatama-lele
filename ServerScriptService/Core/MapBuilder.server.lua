@@ -62,23 +62,6 @@ end
 
 
 -- Prop fallback detail (AssetId 0): rakitan Part + SpecialMesh bawaan.
-local function buildKursi(cframe: CFrame, color: Color3, parent: Instance): Model
-	local model = Instance.new("Model")
-	model.Name = "Kursi"
-	model.Parent = parent
-	local function piece(size, offset, pieceColor)
-		return makePart("KursiPart", size, cframe * CFrame.new(offset), pieceColor or color, Enum.Material.SmoothPlastic, model)
-	end
-	piece(Vector3.new(2.2, 0.25, 2.2), Vector3.new(0, 0.4, 0)) -- dudukan
-	piece(Vector3.new(2.2, 2.2, 0.25), Vector3.new(0, 1.6, 1)) -- sandaran
-	for _, x in ipairs({ -0.9, 0.9 }) do
-		for _, z in ipairs({ -0.9, 0.9 }) do
-			piece(Vector3.new(0.3, 1.6, 0.3), Vector3.new(x, -0.5, z)) -- 4 kaki
-		end
-	end
-	return model
-end
-
 local function buildEmber(cframe: CFrame, color: Color3, parent: Instance): Model
 	local model = Instance.new("Model")
 	model.Name = "Ember"
@@ -206,11 +189,7 @@ end
 
 			-- Kursi + ember tiap lapak (AssetId / fallback)
 			local kursiCf = CFrame.new(x, 2.3, row.z - row.facing * 1.5) * CFrame.Angles(0, yaw, 0)
-			if AssetIds.KursiPlastik ~= 0 then
-				spawnProp(AssetIds.KursiPlastik, "Kursi", Vector3.new(2.2, 2.6, 2.2), kursiCf, Color3.fromRGB(180, 45, 40), lapak)
-			else
-				buildKursi(kursiCf, Color3.fromRGB(180, 45, 40), lapak)
-			end
+			spawnProp(AssetIds.KursiPlastik, "Kursi", Vector3.new(2.2, 2.6, 2.2), kursiCf, Color3.fromRGB(180, 45, 40), lapak)
 			local emberCf = CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5)
 			if AssetIds.Ember ~= 0 then
 				spawnProp(AssetIds.Ember, "Ember", Vector3.new(1.8, 1.8, 1.8), emberCf, Color3.fromRGB(45, 95, 160), lapak)
