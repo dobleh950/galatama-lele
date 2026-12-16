@@ -1,0 +1,33 @@
+name: Build & Publish ke Roblox
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Install Rojo
+        uses: rojo-rbx/setup-rojo@v2
+
+      - name: Build file .rbxl
+        run: rojo build default.project.json -o galatama-lele.rbxl
+
+      - name: Publish ke Roblox Open Cloud
+        run: |
+          HTTP_CODE=$(curl -s -o response.txt -w "%{http_code}" \
+            -X POST "https://apis.roblox.com/universes/v1/${{ secrets.ROBLOX_UNIVERSE_ID }}/places/${{ secrets.ROBLOX_PLACE_ID }}/versions?versionType=Published" \
+            -H "x-api-key: ${{ secrets.ROBLOX_API_KEY }}" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @galatama-lele.rbxl)
+          cat response.txt
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Gagal publish ke Roblox (HTTP $HTTP_CODE)"
+            exit 1
+          fi
