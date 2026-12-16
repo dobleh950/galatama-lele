@@ -5,8 +5,8 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local ShopAction = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("ShopAction")
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local ShopAction = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("ShopAction", 10)
 
 -- Tunggu DataManager & SessionManager siap (urutan start script tidak dijamin).
 while not _G.DataManager or not _G.SessionManager do
