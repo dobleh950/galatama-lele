@@ -21,7 +21,7 @@ local gui = UIComponents.CreateScreenGui("MainGui", player:WaitForChild("PlayerG
 
 -- Toast notifikasi atas layar
 local toast = UIComponents.CreateTag(gui, "", UDim2.fromScale(0.5, 0.16))
-toast.Size = UDim2.fromScale(0.7, 0.06)
+toast.Size = UDim2.fromScale(0.5, 0.045)
 toast.Visible = false
 local toastLabel = toast:WaitForChild("Text", 5)
 local toastToken = 0
@@ -38,7 +38,7 @@ local function showToast(message: string)
 end
 
 -- HUD atas
-local hud = UIComponents.CreatePanel(gui, UDim2.fromScale(0.96, 0.13), UDim2.fromScale(0.5, 0.075))
+local hud = UIComponents.CreatePanel(gui, UDim2.fromScale(0.62, 0.07), UDim2.fromScale(0.5, 0.045))
 local perakTag = UIComponents.CreateTag(hud, "0.0 Perak", UDim2.fromScale(0.13, 0.5))
 local sessionTag = UIComponents.CreateTag(hud, "MENUNGGU 05:00", UDim2.fromScale(0.38, 0.5))
 sessionTag.Size = UDim2.fromScale(0.3, 0.7)
@@ -77,10 +77,10 @@ end
 refreshHud()
 
 -- Tombol aksi sesi (WAITING) + nyangkul cepat
-local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama (1.0 Perak)", UDim2.fromScale(0.3, 0.08), UDim2.fromScale(0.18, 0.24))
-local harianButton = UIComponents.CreateButton(gui, "Mancing Harian (0.5 Perak)", UDim2.fromScale(0.3, 0.08), UDim2.fromScale(0.18, 0.34))
-local rentButton = UIComponents.CreateButton(gui, "Sewa Pojokan (15.0 Perak)", UDim2.fromScale(0.3, 0.08), UDim2.fromScale(0.18, 0.44))
-local digButton = UIComponents.CreateButton(gui, "Nyangkul Cacing", UDim2.fromScale(0.34, 0.1), UDim2.fromScale(0.5, 0.68))
+local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama (1.0 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.16))
+local harianButton = UIComponents.CreateButton(gui, "Mancing Harian (0.5 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.23))
+local rentButton = UIComponents.CreateButton(gui, "Sewa Pojokan (15.0 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.30))
+local digButton = UIComponents.CreateButton(gui, "Nyangkul Cacing", UDim2.fromScale(0.24, 0.07), UDim2.fromScale(0.5, 0.72))
 digButton.Visible = false
 
 local function shopCall(action: string, itemId: string)
@@ -146,8 +146,8 @@ task.spawn(function()
 end)
 
 -- Warung Empang (modal tab)
-local warungButton = UIComponents.CreateButton(gui, "WARUNG", UDim2.fromScale(0.18, 0.09), UDim2.fromScale(0.12, 0.82))
-local warung = UIComponents.CreatePanel(gui, UDim2.fromScale(0.92, 0.78), UDim2.fromScale(0.5, 0.52), "WARUNG EMPANG")
+local warungButton = UIComponents.CreateButton(gui, "WARUNG", UDim2.fromScale(0.13, 0.06), UDim2.fromScale(0.09, 0.9))
+local warung = UIComponents.CreatePanel(gui, UDim2.fromScale(0.7, 0.62), UDim2.fromScale(0.5, 0.5), "WARUNG EMPANG")
 warung.Visible = false
 warungButton.MouseButton1Click:Connect(function()
 	warung.Visible = not warung.Visible
@@ -223,7 +223,7 @@ for _, product in ipairs(Config.DevProducts) do
 end
 
 -- Papan juara
-local board = UIComponents.CreatePanel(gui, UDim2.fromScale(0.44, 0.34), UDim2.fromScale(0.76, 0.36), "PAPAN JUARA")
+local board = UIComponents.CreatePanel(gui, UDim2.fromScale(0.3, 0.24), UDim2.fromScale(0.84, 0.24), "PAPAN JUARA")
 local boardText = Instance.new("TextLabel")
 boardText.Name = "BoardText"
 boardText.Size = UDim2.fromScale(0.94, 0.78)
@@ -252,13 +252,13 @@ SessionUpdate.OnClientEvent:Connect(function(state, timeLeft, leaderboard)
 	registerButton.Visible = waiting
 	harianButton.Visible = waiting
 	rentButton.Visible = waiting
-	board.Visible = state ~= "WAITING" or #(leaderboard or {}) > 0
+	board.Visible = state == "RESULTS"
 	if state == "RESULTS" then
-		board.Size = UDim2.fromScale(0.8, 0.6)
+		board.Size = UDim2.fromScale(0.55, 0.45)
 		board.Position = UDim2.fromScale(0.5, 0.5)
 	else
-		board.Size = UDim2.fromScale(0.44, 0.34)
-		board.Position = UDim2.fromScale(0.76, 0.36)
+		board.Size = UDim2.fromScale(0.3, 0.24)
+		board.Position = UDim2.fromScale(0.84, 0.24)
 	end
 
 	if leaderboard and #leaderboard > 0 then
