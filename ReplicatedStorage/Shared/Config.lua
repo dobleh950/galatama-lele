@@ -109,12 +109,12 @@ Config.AssetIds = {
 	ModelLele = 0,
 }
 
--- Developer Products Top-Up Perak: ProductId placeholder 0, Coins dalam unit.
+-- Developer Products Top-Up Perak (dibuat via Open Cloud 17 Des 2026), Coins dalam unit.
 Config.DevProducts = {
-	{ ProductId = 0, Coins = 200 }, -- 20 Perak
-	{ ProductId = 0, Coins = 750 }, -- 75 Perak
-	{ ProductId = 0, Coins = 2600 }, -- 260 Perak
-	{ ProductId = 0, Coins = 8000 }, -- 800 Perak
+	{ ProductId = 3746891897, Coins = 200 }, -- 20 Perak
+	{ ProductId = 3746891901, Coins = 750 }, -- 75 Perak
+	{ ProductId = 3746891906, Coins = 2600 }, -- 260 Perak
+	{ ProductId = 3746891910, Coins = 8000 }, -- 800 Perak
 }
 
 return Config
