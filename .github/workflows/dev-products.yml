@@ -1,0 +1,33 @@
+name: Buat Developer Products
+
+on:
+  workflow_dispatch:
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Buat 4 Developer Products via Open Cloud
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+        run: |
+          create_product() {
+            NAME="$1"; PRICE="$2"
+            echo "== $NAME ($PRICE Robux) =="
+            CODE=$(curl -s -o resp.json -w "%{http_code}" -X POST \
+              "https://apis.roblox.com/developer-products/v2/universes/${ROBLOX_UNIVERSE_ID}/developer-products" \
+              -H "x-api-key: ${ROBLOX_API_KEY}" -H "Content-Type: application/json" \
+              -d "{\"name\":\"$NAME\",\"description\":\"Top-Up $NAME GALATAMA: LELE\",\"priceInRobux\":$PRICE}")
+            echo "v2 HTTP $CODE"; cat resp.json; echo
+            if [ "$CODE" != "200" ] && [ "$CODE" != "201" ]; then
+              CODE=$(curl -s -o resp.json -w "%{http_code}" -X POST \
+                "https://apis.roblox.com/developer-products/v1/universes/${ROBLOX_UNIVERSE_ID}/developer-products?name=$(echo $NAME | sed 's/ /%20/g')&description=Top-Up&priceInRobux=$PRICE" \
+                -H "x-api-key: ${ROBLOX_API_KEY}")
+              echo "v1 HTTP $CODE"; cat resp.json; echo
+            fi
+          }
+          create_product "20 Perak" 15
+          create_product "75 Perak" 50
+          create_product "260 Perak" 150
+          create_product "800 Perak" 400
