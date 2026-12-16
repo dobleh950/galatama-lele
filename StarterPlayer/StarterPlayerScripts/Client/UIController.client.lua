@@ -1,5 +1,9 @@
 -- UIController.client.lua — GALATAMA: LELE
--- HUD atas, kontrol sesi, nyangkul cepat, Warung Empang (tab), papan juara, toast.
+-- Rombak v2 mengikuti docs/konsep-visual.jpg:
+--   atas tengah  = pill sesi (fase + timer)
+--   kiri bawah   = kartu status ringkas (Perak, umpan, essen, joran)
+--   kanan        = tombol aksi sesi + WARUNG
+--   tengah layar bebas buat kolam; papan juara hanya saat RESULTS.
 -- Semua UI lewat UIComponents (ARCHITECTURE.md S1), Scale ramah HP.
 
 local Players = game:GetService("Players")
@@ -18,10 +22,11 @@ local DigWorm = Remotes:WaitForChild("DigWorm", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
 
 local gui = UIComponents.CreateScreenGui("MainGui", player:WaitForChild("PlayerGui", 10))
+local Theme = UIComponents.Theme
 
--- Toast notifikasi atas layar
-local toast = UIComponents.CreateTag(gui, "", UDim2.fromScale(0.5, 0.16))
-toast.Size = UDim2.fromScale(0.5, 0.045)
+-- Toast notifikasi, kecil di bawah pill sesi
+local toast = UIComponents.CreateTag(gui, "", UDim2.fromScale(0.5, 0.155))
+toast.Size = UDim2.fromScale(0.34, 0.042)
 toast.Visible = false
 local toastLabel = toast:WaitForChild("Text", 5)
 local toastToken = 0
@@ -37,25 +42,75 @@ local function showToast(message: string)
 	end)
 end
 
--- HUD atas
-local hud = UIComponents.CreatePanel(gui, UDim2.fromScale(0.62, 0.07), UDim2.fromScale(0.5, 0.045))
-local perakTag = UIComponents.CreateTag(hud, "0.0 Perak", UDim2.fromScale(0.13, 0.5))
-local sessionTag = UIComponents.CreateTag(hud, "MENUNGGU 05:00", UDim2.fromScale(0.38, 0.5))
-sessionTag.Size = UDim2.fromScale(0.3, 0.7)
-local rodTag = UIComponents.CreateTag(hud, "Joran: -", UDim2.fromScale(0.63, 0.5))
-local baitButton = UIComponents.CreateButton(hud, "Umpan: Cacing", UDim2.fromScale(0.17, 0.7), UDim2.fromScale(0.82, 0.3))
-local essenButton = UIComponents.CreateButton(hud, "Essen: OFF", UDim2.fromScale(0.17, 0.7), UDim2.fromScale(0.82, 0.78))
+-- Pill sesi atas tengah: kiri fase, kanan timer (gaya konsep "Ronde 02 | 03:45")
+local sessionPill = UIComponents.CreatePanel(gui, UDim2.fromScale(0.30, 0.082), UDim2.fromScale(0.5, 0.062))
+local phaseSmall = UIComponents.CreateLabel(sessionPill, "Sesi Lomba:", UDim2.fromScale(0.44, 0.34),
+	UDim2.fromScale(0.26, 0.28), 15, Theme.TextMuted)
+local phaseLabel = UIComponents.CreateLabel(sessionPill, "MENUNGGU", UDim2.fromScale(0.46, 0.52),
+	UDim2.fromScale(0.26, 0.70), 24, Theme.Text)
+local divider = Instance.new("Frame")
+divider.Name = "Divider"
+divider.Size = UDim2.fromScale(0.004, 0.68)
+divider.Position = UDim2.fromScale(0.52, 0.5)
+divider.AnchorPoint = Vector2.new(0.5, 0.5)
+divider.BackgroundColor3 = Theme.Stroke
+divider.BackgroundTransparency = 0.7
+divider.BorderSizePixel = 0
+divider.Parent = sessionPill
+local timerLabel = UIComponents.CreateLabel(sessionPill, "05:00", UDim2.fromScale(0.40, 0.58),
+	UDim2.fromScale(0.75, 0.40), 30, Theme.Text)
+local timerSmall = UIComponents.CreateLabel(sessionPill, "Sisa Waktu", UDim2.fromScale(0.40, 0.30),
+	UDim2.fromScale(0.75, 0.80), 14, Theme.TextMuted)
+phaseSmall.Font = Enum.Font.Gotham
+timerSmall.Font = Enum.Font.Gotham
+
+-- Kartu status kiri bawah (gaya konsep: KOIN / UMPAN / LAPAK / TIKET)
+local statusCard = UIComponents.CreatePanel(gui, UDim2.fromScale(0.205, 0.175), UDim2.fromScale(0.117, 0.895))
+local function statusRow(rowIndex: number, caption: string): TextLabel
+	local y = 0.14 + (rowIndex - 1) * 0.24
+	local cap = UIComponents.CreateLabel(statusCard, caption, UDim2.fromScale(0.34, 0.20),
+		UDim2.fromScale(0.20, y), 14, Theme.TextMuted, Enum.TextXAlignment.Left)
+	cap.Font = Enum.Font.Gotham
+	local value = UIComponents.CreateLabel(statusCard, "-", UDim2.fromScale(0.58, 0.20),
+		UDim2.fromScale(0.68, y), 16, Theme.Text, Enum.TextXAlignment.Left)
+	return value
+end
+local perakValue = statusRow(1, "PERAK:")
+perakValue.TextColor3 = Theme.GoldSoft
+local baitValue = statusRow(2, "UMPAN:")
+local essenValue = statusRow(3, "ESSEN:")
+local rodValue = statusRow(4, "JORAN:")
+
+-- Tombol ganti umpan/essen menempel di barisnya (area sentuh baris penuh)
+local function rowButton(rowIndex: number): TextButton
+	local y = 0.14 + (rowIndex - 1) * 0.24
+	local button = UIComponents.CreateButton(statusCard, "", UDim2.fromScale(0.96, 0.22),
+		UDim2.fromScale(0.5, y))
+	button.BackgroundTransparency = 1
+	button.AutoButtonColor = false
+	for _, child in ipairs(button:GetChildren()) do
+		if child:IsA("UIStroke") or child:IsA("UICorner") then
+			child:Destroy()
+		end
+	end
+	return button
+end
+local baitButton = rowButton(2)
+local essenButton = rowButton(3)
 
 local function refreshHud()
 	local coins = player:GetAttribute("Coins") or 0
-	perakTag.Text.Text = string.format("%.1f Perak", coins / 10)
+	perakValue.Text = string.format("%.1f", coins / 10)
 	local rod = player:GetAttribute("EquippedRod") or "none"
 	local left = player:GetAttribute("FreeRodSessionsLeft") or 0
-	rodTag.Text.Text = rod == "patis" and string.format("Patis (%d sesi)", left) or ("Joran: " .. rod)
+	rodValue.Text = rod == "patis" and string.format("Patis · %d sesi", left) or rod
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
-	local stock = bait == "cacing" and (player:GetAttribute("BaitCacing") or 0) or (player:GetAttribute("BaitPelet") or 0)
-	baitButton.Text = string.format("Umpan: %s (%d)", bait == "cacing" and "Cacing" or "Pelet", stock)
-	essenButton.Text = string.format("Essen: %s (%d)", player:GetAttribute("SelectedEssen") and "ON" or "OFF", player:GetAttribute("EssenOplosan") or 0)
+	local stock = bait == "cacing" and (player:GetAttribute("BaitCacing") or 0)
+		or (player:GetAttribute("BaitPelet") or 0)
+	baitValue.Text = string.format("%s (%d) ›", bait == "cacing" and "Cacing" or "Pelet", stock)
+	essenValue.Text = string.format("%s (%d) ›",
+		player:GetAttribute("SelectedEssen") and "ON" or "OFF",
+		player:GetAttribute("EssenOplosan") or 0)
 end
 
 baitButton.MouseButton1Click:Connect(function()
@@ -76,11 +131,15 @@ for _, attribute in ipairs({ "Coins", "EquippedRod", "FreeRodSessionsLeft", "Bai
 end
 refreshHud()
 
--- Tombol aksi sesi (WAITING) + nyangkul cepat
-local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama (1.0 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.16))
-local harianButton = UIComponents.CreateButton(gui, "Mancing Harian (0.5 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.23))
-local rentButton = UIComponents.CreateButton(gui, "Sewa Pojokan (15.0 Perak)", UDim2.fromScale(0.22, 0.055), UDim2.fromScale(0.13, 0.30))
-local digButton = UIComponents.CreateButton(gui, "Nyangkul Cacing", UDim2.fromScale(0.24, 0.07), UDim2.fromScale(0.5, 0.72))
+-- Tombol aksi sesi di kanan, hanya fase WAITING
+local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama\n1.0 Perak",
+	UDim2.fromScale(0.145, 0.068), UDim2.fromScale(0.915, 0.20), "primary")
+local harianButton = UIComponents.CreateButton(gui, "Mancing Harian\n0.5 Perak",
+	UDim2.fromScale(0.145, 0.068), UDim2.fromScale(0.915, 0.285))
+local rentButton = UIComponents.CreateButton(gui, "Sewa Pojokan\n15.0 Perak",
+	UDim2.fromScale(0.145, 0.068), UDim2.fromScale(0.915, 0.37))
+local digButton = UIComponents.CreateButton(gui, "Nyangkul Cacing",
+	UDim2.fromScale(0.17, 0.058), UDim2.fromScale(0.5, 0.80), "primary")
 digButton.Visible = false
 
 local function shopCall(action: string, itemId: string)
@@ -145,39 +204,45 @@ task.spawn(function()
 	end
 end)
 
--- Warung Empang (modal tab)
-local warungButton = UIComponents.CreateButton(gui, "WARUNG", UDim2.fromScale(0.13, 0.06), UDim2.fromScale(0.09, 0.9))
-local warung = UIComponents.CreatePanel(gui, UDim2.fromScale(0.7, 0.62), UDim2.fromScale(0.5, 0.5), "WARUNG EMPANG")
+-- Warung Empang (modal tab), lebih ramping dari v1
+local warungButton = UIComponents.CreateButton(gui, "WARUNG",
+	UDim2.fromScale(0.115, 0.055), UDim2.fromScale(0.928, 0.755))
+local warung = UIComponents.CreatePanel(gui, UDim2.fromScale(0.56, 0.64), UDim2.fromScale(0.5, 0.5), "WARUNG EMPANG")
 warung.Visible = false
 warungButton.MouseButton1Click:Connect(function()
 	warung.Visible = not warung.Visible
 end)
-local closeButton = UIComponents.CreateButton(warung, "TUTUP", UDim2.fromScale(0.16, 0.09), UDim2.fromScale(0.9, 0.07))
+local closeButton = UIComponents.CreateButton(warung, "✕", UDim2.fromScale(0.07, 0.09),
+	UDim2.fromScale(0.945, 0.075), "danger")
 closeButton.MouseButton1Click:Connect(function()
 	warung.Visible = false
 end)
 
 local tabPages: { [string]: Frame } = {}
+local tabButtons: { [string]: TextButton } = {}
 local function makeTab(name: string, index: number): Frame
 	local page = Instance.new("Frame")
 	page.Name = name
-	page.Size = UDim2.fromScale(0.96, 0.72)
-	page.Position = UDim2.fromScale(0.5, 0.6)
+	page.Size = UDim2.fromScale(0.92, 0.72)
+	page.Position = UDim2.fromScale(0.5, 0.60)
 	page.AnchorPoint = Vector2.new(0.5, 0.5)
 	page.BackgroundTransparency = 1
 	page.Parent = warung
 	local layout = Instance.new("UIGridLayout")
-	layout.CellSize = UDim2.fromScale(0.48, 0.16)
-	layout.CellPadding = UDim2.fromScale(0.02, 0.03)
+	layout.CellSize = UDim2.fromScale(0.485, 0.30)
+	layout.CellPadding = UDim2.fromScale(0.03, 0.045)
 	layout.Parent = page
 	tabPages[name] = page
 
-	local tabButton = UIComponents.CreateButton(warung, name, UDim2.fromScale(0.3, 0.1), UDim2.fromScale(0.18 + (index - 1) * 0.32, 0.2))
+	local tabButton = UIComponents.CreateButton(warung, name, UDim2.fromScale(0.29, 0.085),
+		UDim2.fromScale(0.185 + (index - 1) * 0.315, 0.185))
+	tabButtons[name] = tabButton
 	tabButton.MouseButton1Click:Connect(function()
-		for _, other in pairs(tabPages) do
-			other.Visible = false
+		for otherName, other in pairs(tabPages) do
+			other.Visible = otherName == name
+			tabButtons[otherName].BackgroundColor3 = otherName == name and Theme.Gold or Theme.PanelLight
+			tabButtons[otherName].TextColor3 = otherName == name and Color3.fromRGB(38, 26, 8) or Theme.Text
 		end
-		page.Visible = true
 	end)
 	return page
 end
@@ -187,32 +252,35 @@ local baitPage = makeTab("Umpan & Essen", 2)
 local topupPage = makeTab("Top-Up Perak", 3)
 baitPage.Visible = false
 topupPage.Visible = false
+tabButtons["Joran & Senar"].BackgroundColor3 = Theme.Gold
+tabButtons["Joran & Senar"].TextColor3 = Color3.fromRGB(38, 26, 8)
 
-local function shopItem(page: Frame, label: string, action: string, itemId: string)
-	local button = UIComponents.CreateButton(page, label, UDim2.fromScale(0.48, 0.16), UDim2.fromScale(0.5, 0.5))
+local function shopItem(page: Frame, name: string, price: string, action: string, itemId: string)
+	local button = UIComponents.CreateButton(page, name .. "\n" .. price,
+		UDim2.fromScale(0.485, 0.30), UDim2.fromScale(0.5, 0.5))
 	button.MouseButton1Click:Connect(function()
 		shopCall(action, itemId)
 	end)
 	return button
 end
 
-shopItem(gearPage, "Joran Patis — 5.0 Perak", "buy_rod", "patis")
-shopItem(gearPage, "Joran Fiber — 35.0 Perak", "buy_rod", "fiber")
-shopItem(gearPage, "Joran Karbon — 120.0 Perak", "buy_rod", "karbon")
-shopItem(gearPage, "Joran Keramat — 350.0 Perak", "buy_rod", "keramat")
-shopItem(gearPage, "Senar Standar — 2.0 Perak", "buy_line", "standar")
-shopItem(gearPage, "Senar PE — 15.0 Perak", "buy_line", "pe")
+shopItem(gearPage, "Joran Patis", "5.0 Perak", "buy_rod", "patis")
+shopItem(gearPage, "Joran Fiber", "35.0 Perak", "buy_rod", "fiber")
+shopItem(gearPage, "Joran Karbon", "120.0 Perak", "buy_rod", "karbon")
+shopItem(gearPage, "Joran Keramat", "350.0 Perak", "buy_rod", "keramat")
+shopItem(gearPage, "Senar Standar", "2.0 Perak", "buy_line", "standar")
+shopItem(gearPage, "Senar PE", "15.0 Perak", "buy_line", "pe")
 
-shopItem(baitPage, "Cacing 5x — 2.0 Perak", "buy_bait", "cacing")
-shopItem(baitPage, "Pelet 10x — 2.0 Perak", "buy_bait", "pelet")
-shopItem(baitPage, "Essen Oplosan — 5.0 Perak", "buy_essen", "oplosan")
-shopItem(baitPage, "Hak Milik Pojokan — 250.0 Perak", "buy_corner_perm", "")
+shopItem(baitPage, "Cacing 5x", "2.0 Perak", "buy_bait", "cacing")
+shopItem(baitPage, "Pelet 10x", "2.0 Perak", "buy_bait", "pelet")
+shopItem(baitPage, "Essen Oplosan", "5.0 Perak", "buy_essen", "oplosan")
+shopItem(baitPage, "Hak Milik Pojokan", "250.0 Perak", "buy_corner_perm", "")
 
 for _, product in ipairs(Config.DevProducts) do
 	local perak = product.Coins / 10
 	local button = UIComponents.CreateButton(topupPage,
-		string.format("Top-Up %.0f Perak (Robux)", perak),
-		UDim2.fromScale(0.48, 0.16), UDim2.fromScale(0.5, 0.5))
+		string.format("Top-Up %.0f Perak\nRobux", perak),
+		UDim2.fromScale(0.485, 0.30), UDim2.fromScale(0.5, 0.5), "primary")
 	button.MouseButton1Click:Connect(function()
 		if product.ProductId ~= 0 then
 			MarketplaceService:PromptProductPurchase(player, product.ProductId)
@@ -222,44 +290,45 @@ for _, product in ipairs(Config.DevProducts) do
 	end)
 end
 
--- Papan juara
-local board = UIComponents.CreatePanel(gui, UDim2.fromScale(0.3, 0.24), UDim2.fromScale(0.84, 0.24), "PAPAN JUARA")
+-- Papan juara: hanya muncul saat RESULTS, di tengah, teks rata kiri
+local board = UIComponents.CreatePanel(gui, UDim2.fromScale(0.46, 0.50), UDim2.fromScale(0.5, 0.48), "PAPAN JUARA")
+board.Visible = false
 local boardText = Instance.new("TextLabel")
 boardText.Name = "BoardText"
-boardText.Size = UDim2.fromScale(0.94, 0.78)
-boardText.Position = UDim2.fromScale(0.5, 0.58)
+boardText.Size = UDim2.fromScale(0.90, 0.80)
+boardText.Position = UDim2.fromScale(0.5, 0.57)
 boardText.AnchorPoint = Vector2.new(0.5, 0.5)
 boardText.BackgroundTransparency = 1
-boardText.Font = Enum.Font.GothamBold
+boardText.Font = Enum.Font.Gotham
 boardText.TextScaled = true
-boardText.TextColor3 = UIComponents.Theme.Text
+boardText.TextColor3 = Theme.Text
+boardText.TextXAlignment = Enum.TextXAlignment.Left
 boardText.TextYAlignment = Enum.TextYAlignment.Top
 boardText.Text = "Belum ada peserta"
 boardText.Parent = board
+local boardConstraint = Instance.new("UITextSizeConstraint")
+boardConstraint.MaxTextSize = 18
+boardConstraint.MinTextSize = 10
+boardConstraint.Parent = boardText
 
 local PHASE_LABEL = {
 	WAITING = "MENUNGGU",
-	ACTIVE = "LOMBA GALATAMA",
+	ACTIVE = "LOMBA",
 	RESULTS = "PENGUMUMAN",
 }
 
 SessionUpdate.OnClientEvent:Connect(function(state, timeLeft, leaderboard)
 	local minutes = math.floor(timeLeft / 60)
 	local seconds = timeLeft % 60
-	sessionTag.Text.Text = string.format("%s %02d:%02d", PHASE_LABEL[state] or state, minutes, seconds)
+	phaseLabel.Text = PHASE_LABEL[state] or state
+	timerLabel.Text = string.format("%02d:%02d", minutes, seconds)
+	timerLabel.TextColor3 = (state == "ACTIVE" and timeLeft <= 30) and Theme.Danger or Theme.Text
 
 	local waiting = state == "WAITING"
 	registerButton.Visible = waiting
 	harianButton.Visible = waiting
 	rentButton.Visible = waiting
 	board.Visible = state == "RESULTS"
-	if state == "RESULTS" then
-		board.Size = UDim2.fromScale(0.55, 0.45)
-		board.Position = UDim2.fromScale(0.5, 0.5)
-	else
-		board.Size = UDim2.fromScale(0.3, 0.24)
-		board.Position = UDim2.fromScale(0.84, 0.24)
-	end
 
 	if leaderboard and #leaderboard > 0 then
 		local induk, prestasi = leaderboard[1], leaderboard[1]
