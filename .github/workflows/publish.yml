@@ -1,35 +1,33 @@
-name: Publish to Roblox
+name: Build & Publish ke Roblox
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 jobs:
-  publish:
+  deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout repo
+        uses: actions/checkout@v4
 
       - name: Install Rojo
-        uses: Roblox/setup-foreman@v3
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          allow-external-github-orgs: true
+        uses: rojo-rbx/setup-rojo@v2
 
-      - name: Build place file
-        run: |
-          rojo --version || (curl -L -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip && unzip -o rojo.zip && chmod +x rojo && sudo mv rojo /usr/local/bin/rojo)
-          rojo build default.project.json -o galatama-lele.rbxl
+      - name: Build file .rbxl
+        run: rojo build default.project.json -o galatama-lele.rbxl
 
-      - name: Publish via Open Cloud
-        env:
-          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
-          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+      - name: Publish ke Roblox Open Cloud
         run: |
-          curl -f -X POST \
-            "https://apis.roblox.com/universes/v1/${ROBLOX_UNIVERSE_ID}/places/${ROBLOX_PLACE_ID}/versions?versionType=Published" \
-            -H "x-api-key: ${ROBLOX_API_KEY}" \
+          HTTP_CODE=$(curl -s -o response.txt -w "%{http_code}" \
+            -X POST "https://apis.roblox.com/universes/v1/${{ secrets.ROBLOX_UNIVERSE_ID }}/places/${{ secrets.ROBLOX_PLACE_ID }}/versions?versionType=Published" \
+            -H "x-api-key: ${{ secrets.ROBLOX_API_KEY }}" \
             -H "Content-Type: application/octet-stream" \
-            --data-binary @galatama-lele.rbxl
+            --data-binary @galatama-lele.rbxl)
+          cat response.txt
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Gagal publish ke Roblox (HTTP $HTTP_CODE)"
+            exit 1
+          fi
