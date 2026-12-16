@@ -60,7 +60,78 @@ local function spawnProp(assetId: number, fallbackName: string, size: Vector3, c
 	return makePart(fallbackName, size, cframe, color, Enum.Material.SmoothPlastic, parent)
 end
 
+
+-- Prop fallback detail (AssetId 0): rakitan Part + SpecialMesh bawaan.
+local function buildKursi(cframe: CFrame, color: Color3, parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "Kursi"
+	model.Parent = parent
+	local function piece(size, offset, pieceColor)
+		return makePart("KursiPart", size, cframe * CFrame.new(offset), pieceColor or color, Enum.Material.SmoothPlastic, model)
+	end
+	piece(Vector3.new(2.2, 0.25, 2.2), Vector3.new(0, 0.4, 0)) -- dudukan
+	piece(Vector3.new(2.2, 2.2, 0.25), Vector3.new(0, 1.6, 1)) -- sandaran
+	for _, x in ipairs({ -0.9, 0.9 }) do
+		for _, z in ipairs({ -0.9, 0.9 }) do
+			piece(Vector3.new(0.3, 1.6, 0.3), Vector3.new(x, -0.5, z)) -- 4 kaki
+		end
+	end
+	return model
+end
+
+local function buildEmber(cframe: CFrame, color: Color3, parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "Ember"
+	model.Parent = parent
+	local body = makePart("EmberBody", Vector3.new(1.8, 1.8, 1.8), cframe, color, Enum.Material.SmoothPlastic, model)
+	body.Shape = Enum.PartType.Cylinder
+	body.CFrame = cframe * CFrame.Angles(0, 0, math.rad(90))
+	local rim = makePart("EmberRim", Vector3.new(0.25, 2, 2), cframe * CFrame.new(0, 0.95, 0), color, Enum.Material.SmoothPlastic, model)
+	rim.Shape = Enum.PartType.Cylinder
+	rim.CFrame = cframe * CFrame.new(0, 0.95, 0) * CFrame.Angles(0, 0, math.rad(90))
+	local water = makePart("IsiEmber", Vector3.new(0.15, 1.6, 1.6), cframe * CFrame.new(0, 0.8, 0),
+		Color3.fromRGB(60, 110, 90), Enum.Material.Glass, model)
+	water.Shape = Enum.PartType.Cylinder
+	water.CFrame = cframe * CFrame.new(0, 0.8, 0) * CFrame.Angles(0, 0, math.rad(90))
+	water.Transparency = 0.3
+	for i = 0, 6 do -- gagang kawat melengkung
+		local angle = math.rad(i * 30)
+		makePart("Gagang", Vector3.new(0.08, 0.55, 0.08),
+			cframe * CFrame.new(math.cos(angle) * 0.95, 0.95 + math.sin(angle) * 0.95, 0) * CFrame.Angles(0, 0, angle),
+			Color3.fromRGB(160, 160, 165), Enum.Material.Metal, model)
+	end
+	return model
+end
+
+local function buildLele(parent: Instance): Model
+	local model = Instance.new("Model")
+	model.Name = "ModelLele"
+	model.Parent = parent
+	local bodyColor = Color3.fromRGB(70, 78, 72)
+	local body = makePart("Badan", Vector3.new(1.1, 1.1, 3.2), CFrame.new(), bodyColor, Enum.Material.SmoothPlastic, model)
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Scale = Vector3.new(1, 0.9, 1)
+	mesh.Parent = body
+	local tail = makePart("Ekor", Vector3.new(0.15, 1.2, 1), CFrame.new(0, 0, 2), bodyColor, Enum.Material.SmoothPlastic, model)
+	tail.CFrame = CFrame.new(0, 0, 2) * CFrame.Angles(math.rad(20), 0, 0)
+	makePart("SiripPunggung", Vector3.new(0.12, 0.7, 1.6), CFrame.new(0, 0.7, 0.3), bodyColor, Enum.Material.SmoothPlastic, model)
+	for _, side in ipairs({ -1, 1 }) do -- 2 kumis panjang
+		local whisker = makePart("Kumis", Vector3.new(0.06, 0.06, 1.6),
+			CFrame.new(side * 0.35, -0.15, -2.1), Color3.fromRGB(200, 200, 190), Enum.Material.SmoothPlastic, model)
+		whisker.CFrame = CFrame.new(side * 0.35, -0.15, -2.1) * CFrame.Angles(0, side * math.rad(25), 0)
+	end
+	return model
+end
+
 local function build()
+
+-- Model lele siap clone client/server saat ikan ketarik.
+if AssetIds.ModelLele ~= 0 then
+	spawnProp(AssetIds.ModelLele, "ModelLele", Vector3.new(1, 1, 3), CFrame.new(0, -50, 0), Color3.fromRGB(70, 78, 72), ReplicatedStorage)
+else
+	buildLele(ReplicatedStorage)
+end
 	-- Bersihkan hasil build lama (server restart / re-run di Studio).
 	for _, name in ipairs({ "PondZone", "Lapaks", "DigSpots", "EmpangDecor" }) do
 		local old = Workspace:FindFirstChild(name)
@@ -134,12 +205,18 @@ local function build()
 			text.Parent = gui
 
 			-- Kursi + ember tiap lapak (AssetId / fallback)
-			spawnProp(AssetIds.KursiPlastik, "Kursi", Vector3.new(2.2, 2.6, 2.2),
-				CFrame.new(x, 2.3, row.z - row.facing * 1.5) * CFrame.Angles(0, yaw, 0),
-				Color3.fromRGB(180, 45, 40), lapak)
-			spawnProp(AssetIds.Ember, "Ember", Vector3.new(1.8, 1.8, 1.8),
-				CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5),
-				Color3.fromRGB(45, 95, 160), lapak)
+			local kursiCf = CFrame.new(x, 2.3, row.z - row.facing * 1.5) * CFrame.Angles(0, yaw, 0)
+			if AssetIds.KursiPlastik ~= 0 then
+				spawnProp(AssetIds.KursiPlastik, "Kursi", Vector3.new(2.2, 2.6, 2.2), kursiCf, Color3.fromRGB(180, 45, 40), lapak)
+			else
+				buildKursi(kursiCf, Color3.fromRGB(180, 45, 40), lapak)
+			end
+			local emberCf = CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5)
+			if AssetIds.Ember ~= 0 then
+				spawnProp(AssetIds.Ember, "Ember", Vector3.new(1.8, 1.8, 1.8), emberCf, Color3.fromRGB(45, 95, 160), lapak)
+			else
+				buildEmber(emberCf, Color3.fromRGB(45, 95, 160), lapak)
+			end
 		end
 	end
 
@@ -177,3 +254,10 @@ local function build()
 end
 
 build()
+
+-- Model lele siap clone client/server saat ikan ketarik.
+if AssetIds.ModelLele ~= 0 then
+	spawnProp(AssetIds.ModelLele, "ModelLele", Vector3.new(1, 1, 3), CFrame.new(0, -50, 0), Color3.fromRGB(70, 78, 72), ReplicatedStorage)
+else
+	buildLele(ReplicatedStorage)
+end
