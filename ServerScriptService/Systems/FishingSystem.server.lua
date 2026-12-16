@@ -1,0 +1,221 @@
+-- FishingSystem.server.lua — GALATAMA: LELE
+-- Mekanik mancing server-authoritative (ARCHITECTURE.md S4 & S6):
+-- CastRod -> validasi PondZone/sesi/gear/umpan -> timer gigitan -> RNG Config
+-- -> HookFish -> ReelResult (anti instant-win) -> Perak + skor lomba.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local CastRod = Remotes:WaitForChild("CastRod")
+local HookFish = Remotes:WaitForChild("HookFish")
+local ReelResult = Remotes:WaitForChild("ReelResult")
+
+while not _G.DataManager or not _G.SessionManager do
+	task.wait(0.1)
+end
+local DataManager = _G.DataManager
+local SessionManager = _G.SessionManager
+
+local PendingCatches: { [Player]: table } = {}
+local activeCast: { [Player]: boolean } = {}
+
+local function insidePondZone(position: Vector3): boolean
+	local pond = Workspace:FindFirstChild("PondZone")
+	if not pond or not pond:IsA("BasePart") then
+		return false
+	end
+	local localPos = pond.CFrame:PointToObjectSpace(position)
+	local half = pond.Size / 2
+	return math.abs(localPos.X) <= half.X
+		and math.abs(localPos.Z) <= half.Z
+		and localPos.Y >= -half.Y - 2
+		and localPos.Y <= half.Y + 6
+end
+
+local function playerAtCorner(player: Player): boolean
+	local lapakId = player:GetAttribute("LapakId")
+	if not lapakId or lapakId == 0 then
+		return false
+	end
+	local lapaks = Workspace:FindFirstChild("Lapaks")
+	local lapak = lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
+	return lapak ~= nil and lapak:GetAttribute("IsCorner") == true
+end
+
+local function rollCatch(mode: string, essenBonus: boolean): table
+	local table_ = mode == "HARIAN" and Config.CatchTables.WAITING or Config.CatchTables.ACTIVE
+	local roll = math.random() * 100
+	-- Essen: geser roll ke hasil lebih berat (entri urut ringan -> berat di Config).
+	if essenBonus then
+		roll = math.min(99.99, roll + 8)
+	end
+	local cumulative = 0
+	local chosen = table_.Entries[1]
+	for _, entry in ipairs(table_.Entries) do
+		cumulative += entry.Chance
+		if roll < cumulative then
+			chosen = entry
+			break
+		end
+	end
+
+	-- Kunci anti-farming Ikan Pita.
+	if chosen.Id == "ikan_pita" and not SessionManager.IsIkanPitaAvailable() then
+		for _, entry in ipairs(table_.Entries) do
+			if entry.Id == "lele_sedang" then
+				chosen = entry
+				break
+			end
+		end
+	end
+
+	local weight, sellValue = 0, chosen.Sell or 0
+	if chosen.Id == "lele_kecil" then
+		weight = math.random(3, 10) / 10 -- 0.3-1.0 kg
+	elseif chosen.Id == "lele_sedang" then
+		weight = math.random(15, 40) / 10 -- 1.5-4.0 kg
+	elseif chosen.Id == "lele_babon" then
+		weight = math.random(81, 140) / 10 -- >8 kg
+		sellValue = math.random(chosen.SellMin or 20, chosen.SellMax or 30)
+	elseif chosen.Id == "ikan_pita" then
+		weight = math.random(30, 60) / 10
+	end
+
+	return {
+		Id = chosen.Id,
+		Weight = weight,
+		SellValue = sellValue,
+		IsIkanPita = chosen.Id == "ikan_pita",
+	}
+end
+
+local function difficultyFor(data: table, weight: number): number
+	local rod = Config.Rods[data.EquippedRod]
+	local line = Config.Lines[data.EquippedLine]
+	local power = (rod and rod.Power or 0.8) * (line and line.Strength or 1)
+	-- Babon 8kg+ di joran pinjaman (power 0.8) mendekati 1.0; gear tinggi menstabilkan.
+	return math.clamp(0.1 + (weight / 12) / power, 0.1, 1.0)
+end
+
+CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
+	if activeCast[player] or PendingCatches[player] then
+		return
+	end
+	if not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
+		return
+	end
+	if typeof(targetPosition) ~= "Vector3" or not insidePondZone(targetPosition) then
+		return
+	end
+
+	local allowed, mode = SessionManager.CanPlayerFish(player)
+	if not allowed or not mode then
+		return
+	end
+
+	local data = DataManager.GetData(player)
+	if not data then
+		return
+	end
+	if data.EquippedRod == "patis" and data.FreeRodSessionsLeft <= 0 then
+		data.EquippedRod = "pinjaman"
+	end
+	if data.EquippedRod == "none" or data.EquippedLine == "none" then
+		return
+	end
+	if baitId ~= "cacing" and baitId ~= "pelet" then
+		return
+	end
+	if (data.Baits[baitId] or 0) < 1 then
+		return
+	end
+
+	local useEssen = essenId ~= nil and essenId ~= "" and essenId ~= "none"
+	if useEssen and (data.Essens[essenId] or 0) < 1 then
+		return
+	end
+
+	-- Lemparan valid: potong umpan (+essen) di server.
+	data.Baits[baitId] -= 1
+	if useEssen then
+		data.Essens[essenId] -= 1
+	end
+	DataManager.SyncClientData(player)
+	activeCast[player] = true
+
+	local catchTable = mode == "HARIAN" and Config.CatchTables.WAITING or Config.CatchTables.ACTIVE
+	local delay = math.random(catchTable.BiteDelayMin * 10, catchTable.BiteDelayMax * 10) / 10
+	if mode == "GALATAMA" then
+		if baitId == "pelet" then
+			delay *= 0.85
+		end
+		if useEssen then
+			delay *= 0.8
+		end
+		if playerAtCorner(player) then
+			delay *= 0.85
+		end
+	end
+
+	task.delay(delay, function()
+		activeCast[player] = nil
+		if not player:IsDescendantOf(Players) then
+			return
+		end
+		-- Sesi bisa berganti selama menunggu gigitan; cek ulang izin.
+		local stillAllowed, stillMode = SessionManager.CanPlayerFish(player)
+		if not stillAllowed or stillMode ~= mode then
+			return
+		end
+
+		local catch = rollCatch(mode, useEssen)
+		local difficulty = difficultyFor(data, catch.Weight)
+		PendingCatches[player] = {
+			Mode = mode,
+			Weight = catch.Weight,
+			SellValue = catch.SellValue,
+			IsIkanPita = catch.IsIkanPita,
+			hookTime = os.clock(),
+		}
+		HookFish:FireClient(player, catch.Weight, difficulty, catch.IsIkanPita)
+
+		-- Timeout 20 detik: client diam/disconnect tidak mengunci state.
+		task.delay(20, function()
+			local pending = PendingCatches[player]
+			if pending and os.clock() - pending.hookTime >= 20 then
+				PendingCatches[player] = nil
+			end
+		end)
+	end)
+end)
+
+ReelResult.OnServerEvent:Connect(function(player, success)
+	local pending = PendingCatches[player]
+	if not pending then
+		return
+	end
+	-- Anti-exploit instant-win.
+	if os.clock() - pending.hookTime < 0.8 then
+		return
+	end
+	PendingCatches[player] = nil
+
+	if success ~= true then
+		return -- ikan lepas / senar putus
+	end
+	if pending.SellValue > 0 then
+		DataManager.AddCoins(player, pending.SellValue)
+		DataManager.SyncClientData(player)
+	end
+	if pending.Mode == "GALATAMA" and pending.Weight > 0 then
+		SessionManager.RecordCatch(player, pending.Weight, pending.IsIkanPita)
+	end
+end)
+
+Players.PlayerRemoving:Connect(function(player)
+	PendingCatches[player] = nil
+	activeCast[player] = nil
+end)
