@@ -30,10 +30,12 @@
     - `UIController.client.lua` (HUD koin, timer sesi, toko warung, & papan juara)
 
 ## 3. MANIFEST WORKSPACE (`Workspace`)
-- `Workspace.Lapaks` -> Folder berisi `Lapak_1` s/d `Lapak_15` (generated oleh `MapBuilder`).
-  - Lapak Pojokan VIP: `Lapak_1`, `Lapak_5`, `Lapak_10`, `Lapak_15` (Attribute `IsCorner = true`).
-- `Workspace.DigSpots` -> Folder berisi `Spot_1` s/d `Spot_4` (Part tanah gembur di kebun belakang).
-- `Workspace.PondZone` -> Part area kolam untuk validasi posisi jatuhnya kail.
+- `Workspace.Lapaks` -> Folder berisi `Lapak_1` s/d `Lapak_15` yang disusun **2 deret saling berhadapan (seberang-seberangan)** di sisi panjang kolam (bukan memutar 4 sisi agar arah lemparan tidak bersilangan):
+  - Deret Utara (menghadap Selatan): `Lapak_1` s/d `Lapak_8`
+  - Deret Selatan (menghadap Utara): `Lapak_9` s/d `Lapak_15`
+  - 4 Lapak Pojokan VIP (ujung tiap deret): `Lapak_1`, `Lapak_8`, `Lapak_9`, `Lapak_15` (Attribute `IsCorner = true`).
+- `Workspace.DigSpots` -> Folder berisi `Spot_1` s/d `Spot_4` (Part tanah gembur di area kebun belakang luar kolam).
+- `Workspace.PondZone` -> Part area air kolam persegi panjang di antara kedua deret lapak untuk validasi jatuhnya kail.
 
 ## 4. DAFTAR REMOTES (`ReplicatedStorage.Remotes`)
 - `CastRod` (RemoteEvent) | Client -> Server: `(targetPosition: Vector3, baitId: string, essenId: string?)`
