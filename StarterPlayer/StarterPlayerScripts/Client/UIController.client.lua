@@ -55,7 +55,7 @@ local function refreshHud()
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
 	local stock = bait == "cacing" and (player:GetAttribute("BaitCacing") or 0) or (player:GetAttribute("BaitPelet") or 0)
 	baitButton.Text = string.format("Umpan: %s (%d)", bait == "cacing" and "Cacing" or "Pelet", stock)
-	essenButton.Text = player:GetAttribute("SelectedEssen") and "Essen: ON" or "Essen: OFF"
+	essenButton.Text = string.format("Essen: %s (%d)", player:GetAttribute("SelectedEssen") and "ON" or "OFF", player:GetAttribute("EssenOplosan") or 0)
 end
 
 baitButton.MouseButton1Click:Connect(function()
@@ -71,7 +71,7 @@ essenButton.MouseButton1Click:Connect(function()
 	end
 	refreshHud()
 end)
-for _, attribute in ipairs({ "Coins", "EquippedRod", "FreeRodSessionsLeft", "BaitCacing", "BaitPelet" }) do
+for _, attribute in ipairs({ "Coins", "EquippedRod", "FreeRodSessionsLeft", "BaitCacing", "BaitPelet", "EssenOplosan" }) do
 	player:GetAttributeChangedSignal(attribute):Connect(refreshHud)
 end
 refreshHud()

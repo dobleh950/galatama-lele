@@ -7,7 +7,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
 
 local DATASTORE_NAME = "GalatamaLele_v1"
 local AUTOSAVE_INTERVAL = 120
@@ -87,6 +87,7 @@ function DataManager.SyncClientData(player: Player)
 	player:SetAttribute("BaitCacing", data.Baits.cacing)
 	player:SetAttribute("BaitPelet", data.Baits.pelet)
 	player:SetAttribute("CornerSpotOwned", data.CornerSpotOwned)
+	player:SetAttribute("EssenOplosan", data.Essens.oplosan or 0)
 end
 
 function DataManager.AddCoins(player: Player, amountUnit: number): boolean

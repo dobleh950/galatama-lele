@@ -5,8 +5,8 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local SessionUpdate = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("SessionUpdate")
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local SessionUpdate = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("SessionUpdate", 10)
 
 -- Tunggu DataManager siap (urutan start script tidak dijamin).
 while not _G.DataManager do

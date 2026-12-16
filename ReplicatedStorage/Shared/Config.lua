@@ -46,7 +46,7 @@ Config.Rods = {
 
 Config.Lines = {
 	standar = { Name = "Senar Standar", Price = 20, Strength = 1.0 },
-	pe = { Name = "Senar PE", Price = 0, Strength = 1.5 }, -- harga belum diatur di ARCHITECTURE.md
+	pe = { Name = "Senar PE", Price = 150, Strength = 1.5 }, -- 15.0 Perak, sinkron label UIController
 }
 
 Config.Baits = {

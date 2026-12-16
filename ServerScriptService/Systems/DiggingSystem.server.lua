@@ -7,8 +7,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local DigWorm = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("DigWorm")
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local DigWorm = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("DigWorm", 10)
 
 -- Tunggu DataManager siap (urutan start script tidak dijamin).
 while not _G.DataManager do

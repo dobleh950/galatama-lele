@@ -7,11 +7,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
-local Config = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"))
-local Remotes = ReplicatedStorage:WaitForChild("Remotes")
-local CastRod = Remotes:WaitForChild("CastRod")
-local HookFish = Remotes:WaitForChild("HookFish")
-local ReelResult = Remotes:WaitForChild("ReelResult")
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+local CastRod = Remotes:WaitForChild("CastRod", 10)
+local HookFish = Remotes:WaitForChild("HookFish", 10)
+local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 
 while not _G.DataManager or not _G.SessionManager do
 	task.wait(0.1)
