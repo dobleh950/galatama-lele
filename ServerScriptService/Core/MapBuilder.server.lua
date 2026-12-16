@@ -127,8 +127,13 @@ cloneAsset(AssetIds.Catfish or AssetIds.ModelLele, "CatfishModel", CFrame.new(0,
 	-- Tanah & bibir kolam beton
 	makePart("Ground", Vector3.new(POND_LENGTH + 60, 1, POND_WIDTH + 60), CFrame.new(0, -0.5, 0),
 		Color3.fromRGB(52, 64, 44), Enum.Material.Grass, decor)
-	makePart("PondRim", Vector3.new(POND_LENGTH + 6, 1.2, POND_WIDTH + 6), CFrame.new(0, 0.1, 0),
-		Color3.fromRGB(128, 126, 118), Enum.Material.Concrete, decor)
+	local rimColor = Color3.fromRGB(128, 126, 118)
+	makePart("PondRimUtara", Vector3.new(POND_LENGTH + 6, 1.2, 3), CFrame.new(0, 0.1, -(POND_WIDTH / 2 + 1.5)), rimColor, Enum.Material.Concrete, decor)
+	makePart("PondRimSelatan", Vector3.new(POND_LENGTH + 6, 1.2, 3), CFrame.new(0, 0.1, POND_WIDTH / 2 + 1.5), rimColor, Enum.Material.Concrete, decor)
+	makePart("PondRimBarat", Vector3.new(3, 1.2, POND_WIDTH), CFrame.new(-(POND_LENGTH / 2 + 1.5), 0.1, 0), rimColor, Enum.Material.Concrete, decor)
+	makePart("PondRimTimur", Vector3.new(3, 1.2, POND_WIDTH), CFrame.new(POND_LENGTH / 2 + 1.5, 0.1, 0), rimColor, Enum.Material.Concrete, decor)
+	makePart("PondFloor", Vector3.new(POND_LENGTH, 1, POND_WIDTH), CFrame.new(0, -3.5, 0),
+		Color3.fromRGB(24, 38, 30), Enum.Material.Slate, decor)
 
 	-- PondZone: area air persegi panjang di antara dua deret (validasi kail).
 	local pond = makePart("PondZone", Vector3.new(POND_LENGTH, POND_DEPTH, POND_WIDTH),
@@ -192,6 +197,23 @@ cloneAsset(AssetIds.Catfish or AssetIds.ModelLele, "CatfishModel", CFrame.new(0,
 			seat.CanCollide = false
 			seat.Disabled = false
 			seat.Parent = lapak
+			seat:GetPropertyChangedSignal("Occupant"):Connect(function()
+				local humanoid = seat.Occupant
+				if humanoid then
+					humanoid.JumpPower = 50
+					local conn
+					conn = humanoid:GetPropertyChangedSignal("Jump"):Connect(function()
+						if humanoid.Jump and seat.Occupant == humanoid then
+							seat.Disabled = true
+							humanoid.Sit = false
+							task.delay(0.5, function()
+								seat.Disabled = false
+							end)
+							if conn then conn:Disconnect() end
+						end
+					end)
+				end
+			end)
 			local emberCf = CFrame.new(x + 3, 1.9, row.z - row.facing * 1.5)
 			if not cloneAsset(AssetIds.Bucket or AssetIds.Ember, "Ember", emberCf, lapak) then
 				spawnProp(0, "Ember", Vector3.new(1.8, 1.8, 1.8), emberCf, Color3.fromRGB(45, 95, 160), lapak)
