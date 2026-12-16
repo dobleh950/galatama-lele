@@ -1,0 +1,31 @@
+{
+  "name": "galatama-lele",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "$className": "ReplicatedStorage",
+      "Shared": { "$path": "ReplicatedStorage/Shared" },
+      "Remotes": {
+        "$className": "Folder",
+        "CastRod": { "$className": "RemoteEvent" },
+        "HookFish": { "$className": "RemoteEvent" },
+        "ReelResult": { "$className": "RemoteEvent" },
+        "DigWorm": { "$className": "RemoteEvent" },
+        "ShopAction": { "$className": "RemoteFunction" },
+        "SessionUpdate": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": {
+      "$className": "ServerScriptService",
+      "Core": { "$path": "ServerScriptService/Core" },
+      "Systems": { "$path": "ServerScriptService/Systems" }
+    },
+    "StarterPlayer": {
+      "$className": "StarterPlayer",
+      "StarterPlayerScripts": {
+        "$className": "StarterPlayerScripts",
+        "Client": { "$path": "StarterPlayer/StarterPlayerScripts/Client" }
+      }
+    }
+  }
+}
