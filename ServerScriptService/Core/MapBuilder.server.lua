@@ -207,7 +207,11 @@ local function build()
 	-- Jalan dari pintu masuk (Barat) ke area kolam + ke warung
 	makePart("JalanMasuk", Vector3.new(34, 0.4, 10), CFrame.new(-FENCE_X + 17, 0.2, 0),
 		COLORS.gravel, Enum.Material.Ground, decor)
-	makePart("JalanWarung", Vector3.new(10, 0.4, 30), CFrame.new(88, 0.2, 32),
+	-- Jalan timur ke warung (di luar bibir kolam x=86.5, tidak menimpa air)
+	makePart("JalanWarung", Vector3.new(8, 0.4, 26), CFrame.new(94, 0.2, 30),
+		COLORS.gravel, Enum.Material.Ground, decor)
+	-- Jalan barat penghubung spawn ke kedua deret lapak (mengelilingi ujung kolam)
+	makePart("JalanBarat", Vector3.new(8, 0.4, 92), CFrame.new(-94, 0.2, 0),
 		COLORS.gravel, Enum.Material.Ground, decor)
 
 	-- Bibir kolam beton 4 sisi, tengah TERBUKA (air tidak bisa diinjak jalan)
@@ -255,8 +259,9 @@ local function build()
 		local canopy = Instance.new("Folder")
 		canopy.Name = row.facing > 0 and "KanopiUtara" or "KanopiSelatan"
 		canopy.Parent = decor
-		local roofLength = POND_LENGTH + 16
-		local frontZ = row.z + row.facing * 7.5 -- tepi atap sisi kolam
+		-- Panjang atap sebatas deret lapak (+overhang): tidak menabrak warung di tenggara
+		local roofLength = (count - 1) * LAPAK_SPACING + 15 + 12
+		local frontZ = row.z + row.facing * 5.8 -- tepi atap di ujung platform (bukan di atas bibir kolam)
 		local backZ = row.z - row.facing * 10.5 -- tepi atap sisi belakang
 		local frontY, backY = 11, 13.5
 		local roofCenterZ = (frontZ + backZ) / 2
@@ -278,8 +283,11 @@ local function build()
 			CFrame.new(0, frontY - 0.4, frontZ), COLORS.woodDark, Enum.Material.Wood, canopy)
 		makePart("BalokBelakang", Vector3.new(roofLength, 0.8, 0.8),
 			CFrame.new(0, backY - 0.4, backZ), COLORS.woodDark, Enum.Material.Wood, canopy)
-		-- Tiang kayu tiap 20 studs (di antara lapak, tidak menghalangi lemparan)
-		for x = -90, 90, 20 do
+		-- Tiang kayu DI ANTARA lapak (startX-10, +20, ...): deret Utara lapaknya
+		-- di -70,-50,... jadi tiang harus di -80,-60,...; kalau mulai -90 tiang
+		-- Utara persis di depan kursi tiap lapak dan menghalangi pandangan ke kolam.
+		for i = 0, count do
+			local x = startX - LAPAK_SPACING / 2 + i * LAPAK_SPACING
 			makePart("TiangDepan", Vector3.new(0.9, frontY, 0.9),
 				CFrame.new(x, frontY / 2, frontZ), COLORS.wood, Enum.Material.Wood, canopy)
 			makePart("TiangBelakang", Vector3.new(0.9, backY, 0.9),
@@ -293,7 +301,7 @@ local function build()
 		end
 		-- String lampu gantung di bawah tepi depan atap
 		local bulbIndex = 0
-		for x = -88, 88, 8 do
+		for x = -roofLength / 2 + 6, roofLength / 2 - 6, 8 do
 			bulbIndex += 1
 			local sag = math.sin((x + 88) / 8 * math.pi) * 0.0 -- lurus, kabel di balok
 			local bulbY = frontY - 1.6 - sag
@@ -325,11 +333,12 @@ local function build()
 			lapak:SetAttribute("IsCorner", cornerIds[id] == true)
 
 			-- Papan nomor di bibir kolam depan lapak, menghadap pemain/kolam
-			local signCf = CFrame.new(x, 2.6, row.z + row.facing * 6.2) * CFrame.Angles(0, yaw, 0)
+			-- Papan nomor di pojok platform, bukan di tengah garis pandang kursi->kolam
+			local signCf = CFrame.new(x + 5.6, 2.6, row.z + row.facing * 6.2) * CFrame.Angles(0, yaw, 0)
 			makeSign(lapak, "Sign", Vector3.new(3.4, 2, 0.3), signCf,
 				"LAPAK " .. id, COLORS.signBoard, COLORS.cream)
 			makePart("TiangPapan", Vector3.new(0.35, 2.2, 0.35),
-				CFrame.new(x, 1.1, row.z + row.facing * 6.2), COLORS.woodDark, Enum.Material.Wood, lapak)
+				CFrame.new(x + 5.6, 1.1, row.z + row.facing * 6.2), COLORS.woodDark, Enum.Material.Wood, lapak)
 
 			-- Kursi resmi Dining Chair menghadap kolam (yaw sama dengan seat)
 			local kursiCf = CFrame.new(x - 1.5, PLATFORM_TOP + 2, row.z - row.facing * 1)

@@ -28,8 +28,9 @@ local function relocateSpot(spot: BasePart)
 	local centerX, halfLength, gardenMinZ, gardenMaxZ = 0, 55, 36, 52
 	if pond and pond:IsA("BasePart") then
 		centerX = pond.Position.X
-		halfLength = math.max(10, pond.Size.X / 2 - 5)
-		gardenMinZ = pond.Position.Z + pond.Size.Z / 2 + 18
+		-- x dibatasi 70: spot tidak boleh pindah masuk bangunan warung (x>=77)
+		halfLength = math.min(70, math.max(10, pond.Size.X / 2 - 5))
+		gardenMinZ = pond.Position.Z + pond.Size.Z / 2 + 24 -- z>=50, di kebun belakang
 		gardenMaxZ = pond.Position.Z + pond.Size.Z / 2 + 34
 	end
 
