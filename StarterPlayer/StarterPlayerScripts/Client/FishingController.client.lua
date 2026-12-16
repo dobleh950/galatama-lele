@@ -1,0 +1,242 @@
+-- FishingController.client.lua — GALATAMA: LELE
+-- Lempar kail tap/tombol, pelampung starlight + tali, minigame tarikan jempol.
+-- Client hanya visual/input; semua kalkulasi di server (ARCHITECTURE.md S1).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local player = Players.LocalPlayer
+local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
+local UIComponents = require(Shared:WaitForChild("UIComponents", 10))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
+local CastRod = Remotes:WaitForChild("CastRod", 10)
+local HookFish = Remotes:WaitForChild("HookFish", 10)
+local ReelResult = Remotes:WaitForChild("ReelResult", 10)
+
+if not player:GetAttribute("SelectedBait") then
+	player:SetAttribute("SelectedBait", "cacing")
+end
+
+local gui = UIComponents.CreateScreenGui("FishingGui", player:WaitForChild("PlayerGui", 10))
+local tensionBar = UIComponents.CreateTensionBar(gui)
+local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.24, 0.09), UDim2.fromScale(0.86, 0.82))
+local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.3, 0.12), UDim2.fromScale(0.5, 0.76))
+pullButton.Visible = false
+
+local bobber: Part? = nil
+local linePart: Part? = nil
+local castActive = false
+local reeling = false
+local holding = false
+
+local function clearVisual()
+	if bobber then
+		bobber:Destroy()
+		bobber = nil
+	end
+	if linePart then
+		linePart:Destroy()
+		linePart = nil
+	end
+end
+
+local function showBobber(targetPos: Vector3)
+	clearVisual()
+	bobber = Instance.new("Part")
+	bobber.Name = "PelampungStarlight"
+	bobber.Shape = Enum.PartType.Ball
+	bobber.Size = Vector3.new(0.55, 0.55, 0.55)
+	bobber.Position = targetPos + Vector3.new(0, 0.4, 0)
+	bobber.Color = Color3.fromRGB(80, 255, 120)
+	bobber.Material = Enum.Material.Neon
+	bobber.Anchored = true
+	bobber.CanCollide = false
+	bobber.Parent = Workspace
+
+	local light = Instance.new("PointLight")
+	light.Color = Color3.fromRGB(90, 255, 140)
+	light.Brightness = 1.4
+	light.Range = 10
+	light.Parent = bobber
+
+	linePart = Instance.new("Part")
+	linePart.Name = "TaliPancing"
+	linePart.Anchored = true
+	linePart.CanCollide = false
+	linePart.Color = Color3.fromRGB(235, 235, 235)
+	linePart.Material = Enum.Material.SmoothPlastic
+	linePart.Parent = Workspace
+end
+
+RunService.RenderStepped:Connect(function()
+	if bobber and linePart then
+		local character = player.Character
+		local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
+		if hand then
+			local from = hand.Position + Vector3.new(0, 1.5, 0)
+			local to = bobber.Position
+			local mid = (from + to) / 2
+			linePart.Size = Vector3.new(0.05, 0.05, (to - from).Magnitude)
+			linePart.CFrame = CFrame.lookAt(mid, to)
+		end
+	end
+end)
+
+local function castTo(targetPos: Vector3)
+	if castActive or reeling then
+		return
+	end
+	local bait = player:GetAttribute("SelectedBait") or "cacing"
+	local essen = player:GetAttribute("SelectedEssen")
+	castActive = true
+	showBobber(targetPos)
+	CastRod:FireServer(targetPos, bait, essen)
+	-- Jika server menolak (umpan habis/sesi salah), visual dibersihkan setelah jeda.
+	task.delay(30, function()
+		if castActive and not reeling then
+			castActive = false
+			clearVisual()
+		end
+	end)
+end
+
+local function castForward()
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local pond = Workspace:FindFirstChild("PondZone")
+	if not root or not pond then
+		return
+	end
+	local ahead = root.Position + root.CFrame.LookVector * 22
+	local localPos = pond.CFrame:PointToObjectSpace(ahead)
+	local half = pond.Size / 2
+	localPos = Vector3.new(
+		math.clamp(localPos.X, -half.X + 2, half.X - 2),
+		half.Y,
+		math.clamp(localPos.Z, -half.Z + 2, half.Z - 2)
+	)
+	castTo(pond.CFrame:PointToWorldSpace(localPos))
+end
+
+castButton.MouseButton1Click:Connect(castForward)
+
+-- Tap langsung ke air PondZone.
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed or reeling then
+		return
+	end
+	if input.UserInputType ~= Enum.UserInputType.Touch
+		and input.UserInputType ~= Enum.UserInputType.MouseButton1 then
+		return
+	end
+	local camera = Workspace.CurrentCamera
+	if not camera then
+		return
+	end
+	local ray = camera:ViewportPointToRay(input.Position.X, input.Position.Y)
+	local params = RaycastParams.new()
+	local pond = Workspace:FindFirstChild("PondZone")
+	if not pond then
+		return
+	end
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { pond }
+	local result = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
+	if result then
+		castTo(result.Position)
+	end
+end)
+
+-- Minigame tarikan: jarum didorong ikan ke merah (difficulty), tahan/ketuk TARIK
+-- menaikkan progres; progres penuh = menang, jarum mentok merah kelamaan = putus.
+HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
+	if reeling then
+		return
+	end
+	reeling = true
+	castActive = false
+	tensionBar.SetVisible(true)
+	tensionBar.SetLabel(isIkanPita and "IKAN PITA! TARIK!" or string.format("STRIKE! %.1f kg — TARIK!", fishWeight))
+	pullButton.Visible = true
+	castButton.Visible = false
+
+	-- Pelampung berkedip merah + bergetar.
+	task.spawn(function()
+		while reeling and bobber do
+			bobber.Color = Color3.fromRGB(255, 60, 50)
+			bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
+			task.wait(0.12)
+			if bobber then
+				bobber.Color = Color3.fromRGB(80, 255, 120)
+			end
+			task.wait(0.12)
+		end
+	end)
+
+	local tension = 0.35
+	local progress = 0
+	local redTime = 0
+	local started = os.clock()
+	local success = false
+
+	while reeling do
+		local dt = RunService.RenderStepped:Wait()
+		-- Ikan menarik ke merah; menahan TARIK melawan + menambah progres.
+		tension += dt * (0.25 + difficulty * 0.75)
+		if holding then
+			tension -= dt * 0.85
+			progress += dt * (0.45 - difficulty * 0.2)
+		else
+			progress += dt * 0.05
+		end
+		tension = math.clamp(tension, 0, 1)
+		tensionBar.SetValue(tension)
+
+		if tension >= 0.98 then
+			redTime += dt
+		else
+			redTime = math.max(0, redTime - dt)
+		end
+
+		if progress >= 1 then
+			success = true
+			break
+		end
+		if redTime >= 1.2 or os.clock() - started >= 18 then
+			success = false
+			break
+		end
+	end
+
+	reeling = false
+	holding = false
+	tensionBar.SetVisible(false)
+	pullButton.Visible = false
+	castButton.Visible = true
+	clearVisual()
+	ReelResult:FireServer(success)
+end)
+
+pullButton.MouseButton1Down:Connect(function()
+	holding = true
+end)
+pullButton.MouseButton1Up:Connect(function()
+	holding = false
+end)
+UserInputService.InputBegan:Connect(function(input)
+	if reeling and (input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.KeyCode == Enum.KeyCode.E) then
+		holding = true
+	end
+end)
+UserInputService.InputEnded:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.Touch
+		or input.UserInputType == Enum.UserInputType.MouseButton1
+		or input.KeyCode == Enum.KeyCode.E then
+		holding = false
+	end
+end)
