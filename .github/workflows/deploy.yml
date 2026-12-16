@@ -14,7 +14,12 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install Rojo
-        uses: rojo-rbx/setup-rojo@v2
+        run: |
+          curl -L -o rojo.zip https://github.com/rojo-rbx/rojo/releases/download/v7.4.4/rojo-7.4.4-linux-x86_64.zip
+          unzip -o rojo.zip
+          chmod +x rojo
+          sudo mv rojo /usr/local/bin/rojo
+          rojo --version
 
       - name: Build file .rbxl
         run: rojo build default.project.json -o galatama-lele.rbxl
