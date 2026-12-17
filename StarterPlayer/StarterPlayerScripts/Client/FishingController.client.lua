@@ -35,6 +35,26 @@ local rodPart: Part? = nil
 local castActive = false
 local reeling = false
 local holding = false
+local castOrigin: Vector3? = nil
+local castCancelled = false
+local toastToken = 0
+
+local function showToast(message: string)
+	toastToken += 1
+	local token = toastToken
+	toast.Text = message
+	toast.Visible = true
+	task.delay(2.5, function()
+		if toastToken == token then
+			toast.Visible = false
+		end
+	end)
+end
+
+local function hideToast()
+	toastToken += 1
+	toast.Visible = false
+end
 
 local function clearVisual()
 	if bobber then
@@ -100,6 +120,18 @@ RunService.RenderStepped:Connect(function()
 	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	if hand and root and rodPart then
+		-- Jalan jauh dari titik lempar: benang/kumbul dibatalkan, jangan melar
+		-- melintasi map. castActive tetap true sampai server selesai agar
+		-- tidak bisa lempar dobel; gigitan yang telanjur datang tetap bisa ditarik.
+		if castActive and not castCancelled and bobber and castOrigin then
+			local dx = root.Position.X - castOrigin.X
+			local dz = root.Position.Z - castOrigin.Z
+			if math.sqrt(dx * dx + dz * dz) > 18 then
+				castCancelled = true
+				clearVisual()
+				showToast("Lemparan batal - kejauhan dari titik lempar")
+			end
+		end
 		local handPos = hand.Position
 		local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
 		rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
@@ -117,12 +149,10 @@ end)
 -- Server menolak lemparan: bersihkan visual + kasih tahu alasannya, jangan diam 30 detik.
 CastRejected.OnClientEvent:Connect(function(reason)
 	castActive = false
+	castCancelled = false
+	castOrigin = nil
 	clearVisual()
-	toast.Text = tostring(reason or "Belum bisa mancing")
-	toast.Visible = true
-	task.delay(2.5, function()
-		toast.Visible = false
-	end)
+	showToast(tostring(reason or "Belum bisa mancing"))
 end)
 
 local function castTo(targetPos: Vector3)
@@ -132,12 +162,19 @@ local function castTo(targetPos: Vector3)
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
 	local essen = player:GetAttribute("SelectedEssen")
 	castActive = true
+	castCancelled = false
+	hideToast() -- alasan penolakan lama tidak boleh nempel di lemparan baru
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	castOrigin = root and root.Position or targetPos
 	showBobber(targetPos)
 	CastRod:FireServer(targetPos, bait, essen)
 	-- Jika server menolak (umpan habis/sesi salah), visual dibersihkan setelah jeda.
 	task.delay(30, function()
 		if castActive and not reeling then
 			castActive = false
+			castCancelled = false
+			castOrigin = nil
 			clearVisual()
 		end
 	end)
@@ -194,6 +231,20 @@ end)
 -- menaikkan progres; progres penuh = menang, jarum mentok merah kelamaan = putus.
 HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	if reeling then
+		return
+	end
+	hideToast()
+	castCancelled = false
+	castOrigin = nil
+	-- Sampah (0 kg): langsung selesai, tanpa bar tegangan/minigame.
+	if not isIkanPita and (fishWeight or 0) <= 0 then
+		castActive = false
+		clearVisual()
+		showToast("Nyangkut sampah...")
+		-- Lewati anti instant-win server (0,8 dtk) sebelum lapor hasil.
+		task.delay(0.9, function()
+			ReelResult:FireServer(true)
+		end)
 		return
 	end
 	reeling = true
