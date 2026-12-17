@@ -299,8 +299,8 @@ shopItem(gearPage, "Joran Keramat", "350.0 Perak", "buy_rod", "keramat")
 shopItem(gearPage, "Senar Standar", "2.0 Perak", "buy_line", "standar")
 shopItem(gearPage, "Senar PE", "15.0 Perak", "buy_line", "pe")
 
-shopItem(baitPage, "Cacing 5x", "2.0 Perak", "buy_bait", "cacing")
-shopItem(baitPage, "Pelet 10x", "2.0 Perak", "buy_bait", "pelet")
+shopItem(baitPage, "Cacing 5x", "2.0 Perak", "buy_bait", "cacing_5")
+shopItem(baitPage, "Pelet 10x", "2.0 Perak", "buy_bait", "pelet_10")
 shopItem(baitPage, "Essen Oplosan", "5.0 Perak", "buy_essen", "oplosan")
 shopItem(baitPage, "Hak Milik Pojokan — prioritas undian pojokan (4 kursi/server)", "250.0 Perak", "buy_corner_perm", "")
 
