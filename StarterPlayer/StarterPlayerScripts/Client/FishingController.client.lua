@@ -15,6 +15,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CastRod = Remotes:WaitForChild("CastRod", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
 local ReelResult = Remotes:WaitForChild("ReelResult", 10)
+local CastRejected = Remotes:WaitForChild("CastRejected", 10)
 
 if not player:GetAttribute("SelectedBait") then
 	player:SetAttribute("SelectedBait", "cacing")
@@ -25,6 +26,8 @@ local tensionBar = UIComponents.CreateTensionBar(gui)
 local castButton = UIComponents.CreateButton(gui, "LEMPAR KAIL", UDim2.fromScale(0.145, 0.085), UDim2.fromScale(0.83, 0.615), "primary")
 local pullButton = UIComponents.CreateButton(gui, "TARIK!", UDim2.fromScale(0.19, 0.085), UDim2.fromScale(0.5, 0.795), "danger")
 pullButton.Visible = false
+local toast = UIComponents.CreateLabel(gui, "", UDim2.fromScale(0.6, 0.05), UDim2.fromScale(0.5, 0.68), 20, Color3.fromRGB(255, 210, 120))
+toast.Visible = false
 
 local bobber: Part? = nil
 local linePart: Part? = nil
@@ -42,10 +45,22 @@ local function clearVisual()
 		linePart:Destroy()
 		linePart = nil
 	end
+	-- Joran tetap di tangan walau tidak sedang lempar.
+end
+
+local function ensureRod()
 	if rodPart then
-		rodPart:Destroy()
-		rodPart = nil
+		return
 	end
+	rodPart = Instance.new("Part")
+	rodPart.Name = "Joran"
+	rodPart.Anchored = true
+	rodPart.CanCollide = false
+	rodPart.Color = Color3.fromRGB(90, 60, 35)
+	rodPart.Material = Enum.Material.Wood
+	rodPart.Size = Vector3.new(0.12, 0.12, 0.12)
+		rodPart.Transparency = 1
+		rodPart.Parent = Workspace
 end
 
 local function showBobber(targetPos: Vector3)
@@ -76,36 +91,38 @@ local function showBobber(targetPos: Vector3)
 	linePart.Size = Vector3.new(0.05, 0.05, 0.05)
 	linePart.Transparency = 1
 	linePart.Parent = Workspace
-	rodPart = Instance.new("Part")
-	rodPart.Name = "Joran"
-	rodPart.Anchored = true
-	rodPart.CanCollide = false
-	rodPart.Color = Color3.fromRGB(90, 60, 35)
-	rodPart.Material = Enum.Material.Wood
-	rodPart.Size = Vector3.new(0.12, 0.12, 0.12)
-	rodPart.Transparency = 1
-	rodPart.Parent = Workspace
+	ensureRod()
 end
 
 RunService.RenderStepped:Connect(function()
-	if bobber and linePart and rodPart then
-		local character = player.Character
-		local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if hand and root then
-			local handPos = hand.Position
-			local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
-			rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
-			rodPart.CFrame = CFrame.lookAt((handPos + tip) / 2, tip)
-			local from = tip
+	ensureRod()
+	local character = player.Character
+	local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("HumanoidRootPart"))
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	if hand and root and rodPart then
+		local handPos = hand.Position
+		local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
+		rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
+		rodPart.CFrame = CFrame.lookAt((handPos + tip) / 2, tip)
+		rodPart.Transparency = 0
+		if bobber and linePart then
 			local to = bobber.Position
-			local mid = (from + to) / 2
-			linePart.Size = Vector3.new(0.05, 0.05, (to - from).Magnitude)
-			linePart.CFrame = CFrame.lookAt(mid, to)
+			linePart.Size = Vector3.new(0.05, 0.05, (to - tip).Magnitude)
+			linePart.CFrame = CFrame.lookAt((tip + to) / 2, to)
 			linePart.Transparency = 0
-			rodPart.Transparency = 0
 		end
 	end
+end)
+
+-- Server menolak lemparan: bersihkan visual + kasih tahu alasannya, jangan diam 30 detik.
+CastRejected.OnClientEvent:Connect(function(reason)
+	castActive = false
+	clearVisual()
+	toast.Text = tostring(reason or "Belum bisa mancing")
+	toast.Visible = true
+	task.delay(2.5, function()
+		toast.Visible = false
+	end)
 end)
 
 local function castTo(targetPos: Vector3)

@@ -10,6 +10,7 @@
         "CastRod": { "$className": "RemoteEvent" },
         "HookFish": { "$className": "RemoteEvent" },
         "ReelResult": { "$className": "RemoteEvent" },
+        "CastRejected": { "$className": "RemoteEvent" },
         "DigWorm": { "$className": "RemoteEvent" },
         "ShopAction": { "$className": "RemoteFunction" },
         "SessionUpdate": { "$className": "RemoteEvent" }
