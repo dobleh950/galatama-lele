@@ -237,9 +237,6 @@ task.spawn(function()
 		if os.clock() - (cooldowns[player] or -math.huge) < Config.KuliSerok.CooldownSec then
 			return
 		end
-		if data.Coins + (data.KasbonCredit or 0) >= 10 then
-			return -- hanya pemain bokek (<1 Perak), anti farming
-		end
 		cooldowns[player] = os.clock()
 		DataManager.AddCoins(player, Config.KuliSerok.RewardPerTask)
 	end)

@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
 local DigWorm = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("DigWorm", 10)
+local SocialNotify = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("SocialNotify", 10)
 local SoundFX = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("SoundFX"))
 
 -- Tunggu DataManager siap (urutan start script tidak dijamin).
@@ -82,6 +83,7 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 
 	lastDigAt[player] = now
 	digging[player] = true
+	local origin = spot.Position
 	local sound = SoundFX.play(root, Config.Sounds.DiggingSoundId, 0.55, 50)
 
 	task.wait(Config.Digging.HoldDuration)
@@ -89,7 +91,7 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	local currentCharacter = player.Character
 	local currentRoot = currentCharacter and currentCharacter:FindFirstChild("HumanoidRootPart")
 	local stillHere = currentRoot and currentRoot:IsA("BasePart")
-		and (currentRoot.Position - spot.Position).Magnitude <= Config.Digging.Range
+			and (currentRoot.Position - origin).Magnitude <= Config.Digging.Range
 	if sound then
 		SoundFX.stop(sound)
 	end
@@ -101,7 +103,8 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	local gained = math.random(Config.Digging.MinPerDig, Config.Digging.MaxPerDig)
 	data.Baits.cacing = math.min(maxBag, data.Baits.cacing + gained)
 	DataManager.SyncClientData(player)
-	relocateSpot(spot)
+	SocialNotify:FireClient(player, { kind = "toast", message = "Dapat " .. gained .. " cacing" })
+	pcall(relocateSpot, spot)
 end)
 Players.PlayerRemoving:Connect(function(player)
 	lastDigAt[player] = nil

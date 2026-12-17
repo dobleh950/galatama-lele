@@ -106,7 +106,8 @@ local function rollCatch(mode: string, essenBonus: boolean): table
 		end
 	end
 
-	local weight, sellValue = 0, chosen.Sell or 0
+	local weight = chosen.Weight or 0
+	local sellValue = chosen.Sell or 0
 	if chosen.Id == "lele_kecil" then
 		weight = math.random(3, 10) / 10 -- 0.3-1.0 kg
 	elseif chosen.Id == "lele_sedang" then
@@ -258,6 +259,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		local difficulty = difficultyFor(data, catch.Weight, effectiveRod, effectiveLine)
 		PendingCatches[player] = {
 			Mode = mode,
+			Id = catch.Id,
 			Weight = catch.Weight,
 			SellValue = catch.SellValue,
 			IsIkanPita = catch.IsIkanPita,
@@ -295,14 +297,14 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	end
 	local reward = math.floor(pending.SellValue)
 	if reward > 0 and DataManager.AddCoins(player, reward) then
-		local name = pending.IsIkanPita and "Ikan Pita" or "Lele"
+		local name = pending.IsIkanPita and "Ikan Pita" or (pending.Id == "sampah" and "Sampah" or "Lele")
 		ReelResult:FireClient(player, string.format("Dapat %s %.1f kg • +%s",
 			name, pending.Weight, Config.FormatPerak(reward)))
 	end
-	if pending.Mode == "GALATAMA" and pending.Weight > 0 then
+	if pending.Mode == "GALATAMA" and pending.Weight > 0 and pending.Id ~= "sampah" then
 		SessionManager.RecordCatch(player, pending.Weight, pending.IsIkanPita)
 	end
-	if pending.Weight > 0 then
+	if pending.Weight > 0 and pending.Id ~= "sampah" then
 		WeeklyLeaderboard.record(player, pending.Weight)
 	end
 end)

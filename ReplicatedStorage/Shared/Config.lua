@@ -80,7 +80,7 @@ Config.CatchTables = {
 		BiteDelayMin = 15,
 		BiteDelayMax = 25,
 		Entries = {
-			{ Id = "sampah", Name = "Sampah", Chance = 45, Sell = 0 },
+			{ Id = "sampah", Name = "Sampah", Chance = 45, Sell = 1, Weight = 0.1 },
 			{ Id = "lele_kecil", Name = "Lele Kecil", Chance = 45, Sell = 5 },
 			{ Id = "lele_sedang", Name = "Lele Sedang", Chance = 10, Sell = 10 },
 			{ Id = "lele_babon", Name = "Lele Babon", Chance = 0, SellMin = 20, SellMax = 30, MinWeightKg = 8 },
@@ -94,7 +94,7 @@ Config.CatchTables = {
 		BiteDelayMax = 12,
 		IkanPitaMinParticipants = 4, -- pita muncul pertengahan waktu jika peserta >= 4
 		Entries = {
-			{ Id = "sampah", Name = "Sampah", Chance = 20, Sell = 0 },
+			{ Id = "sampah", Name = "Sampah", Chance = 20, Sell = 1, Weight = 0.1 },
 			{ Id = "lele_kecil", Name = "Lele Kecil", Chance = 40, Sell = 5 },
 			{ Id = "lele_sedang", Name = "Lele Sedang", Chance = 30, Sell = 10 },
 			{ Id = "lele_babon", Name = "Lele Babon", Chance = 9, SellMin = 20, SellMax = 30, MinWeightKg = 8 },
