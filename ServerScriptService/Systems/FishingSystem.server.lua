@@ -93,8 +93,39 @@ local function rollCatch(mode: string, essenBonus: boolean): table
 	}
 end
 
-local function difficultyFor(data: table, weight: number): number
-	local rod = Config.Rods[data.EquippedRod]
+-- Joran efektif: pinjaman aktif dipakai; joran sendiri yang sedang
+-- dipinjamkan (LockOwnerRodWhileLent) fallback ke joran lain/dasar.
+-- OwnedRods tidak pernah diubah untuk pinjaman (session-only SocialManager).
+local function GetEffectiveRod(player: Player, data: table): string
+	local social = _G.SocialManager
+	if social then
+		local borrowed = social.GetBorrowedRodId(player)
+		if borrowed and Config.Rods[borrowed] then
+			return borrowed
+		end
+		local lent = social.GetLentRodId(player)
+		if lent and Config.Social.LockOwnerRodWhileLent and data.EquippedRod == lent then
+			local best, bestPower = nil, -1
+			for _, rodId in ipairs(data.OwnedRods or {}) do
+				local rod = Config.Rods[rodId]
+				if rod and rodId ~= lent and rod.Power > bestPower then
+					best, bestPower = rodId, rod.Power
+				end
+			end
+			if best then
+				return best
+			end
+			if data.FreeRodSessionsLeft > 0 then
+				return "patis"
+			end
+			return "pinjaman"
+		end
+	end
+	return data.EquippedRod
+end
+
+local function difficultyFor(data: table, weight: number, rodId: string): number
+	local rod = Config.Rods[rodId]
 	local line = Config.Lines[data.EquippedLine]
 	local power = (rod and rod.Power or 0.8) * (line and line.Strength or 1)
 	-- Babon 8kg+ di joran pinjaman (power 0.8) mendekati 1.0; gear tinggi menstabilkan.
@@ -125,7 +156,8 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 	if data.EquippedRod == "patis" and data.FreeRodSessionsLeft <= 0 then
 		data.EquippedRod = "pinjaman"
 	end
-	if data.EquippedRod == "none" or data.EquippedLine == "none" then
+	local effectiveRod = GetEffectiveRod(player, data)
+	if effectiveRod == "none" or data.EquippedLine == "none" then
 		CastRejected:FireClient(player, "Joran/senar belum kepasang, cek WARUNG")
 		return
 	end
@@ -177,7 +209,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		end
 
 		local catch = rollCatch(mode, useEssen)
-		local difficulty = difficultyFor(data, catch.Weight)
+		local difficulty = difficultyFor(data, catch.Weight, effectiveRod)
 		PendingCatches[player] = {
 			Mode = mode,
 			Weight = catch.Weight,

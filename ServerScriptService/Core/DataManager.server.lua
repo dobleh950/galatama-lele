@@ -35,6 +35,8 @@ local function defaultData()
 		Baits = { cacing = 0, pelet = 0 },
 		Essens = {},
 		CornerSpotOwned = false,
+		DailyWormReceived = 0, -- cacing diterima hari ini (anti tuyul)
+		LastWormResetDate = "", -- os.date("!%Y-%m-%d") UTC
 		ProcessedPurchases = {}, -- PurchaseId -> true, anti-duplikat ProcessReceipt
 	}
 end
@@ -51,6 +53,12 @@ local function mergeDefaults(data: table): table
 	end
 	data.Baits.cacing = data.Baits.cacing or 0
 	data.Baits.pelet = data.Baits.pelet or 0
+	if type(data.DailyWormReceived) ~= "number" then
+		data.DailyWormReceived = 0
+	end
+	if type(data.LastWormResetDate) ~= "string" then
+		data.LastWormResetDate = ""
+	end
 	return data
 end
 
@@ -75,6 +83,20 @@ function DataManager.GetData(player: Player): table?
 	return playerData[player]
 end
 
+-- Reset kuota cacing harian kalau tanggal UTC berganti. Return data (atau nil).
+function DataManager.RefreshDailyWormQuota(player: Player): table?
+	local data = playerData[player]
+	if not data then
+		return nil
+	end
+	local today = os.date("!%Y-%m-%d")
+	if data.LastWormResetDate ~= today then
+		data.LastWormResetDate = today
+		data.DailyWormReceived = 0
+	end
+	return data
+end
+
 function DataManager.SyncClientData(player: Player)
 	local data = playerData[player]
 	if not data then
@@ -88,6 +110,7 @@ function DataManager.SyncClientData(player: Player)
 	player:SetAttribute("BaitPelet", data.Baits.pelet)
 	player:SetAttribute("CornerSpotOwned", data.CornerSpotOwned)
 	player:SetAttribute("EssenOplosan", data.Essens.oplosan or 0)
+	player:SetAttribute("DailyWormReceived", data.DailyWormReceived or 0)
 end
 
 function DataManager.AddCoins(player: Player, amountUnit: number): boolean
@@ -128,6 +151,7 @@ local function loadData(player: Player)
 		end
 	end
 	playerData[player] = data
+	DataManager.RefreshDailyWormQuota(player)
 
 	local leaderstats = Instance.new("Folder")
 	leaderstats.Name = "leaderstats"
