@@ -208,7 +208,7 @@ task.spawn(function()
 		local digSpots = Workspace:FindFirstChild("DigSpots")
 		if root and digSpots then
 			for _, spot in ipairs(digSpots:GetChildren()) do
-				if spot:IsA("BasePart") and (spot.Position - root.Position).Magnitude <= 16 then
+				if spot:IsA("BasePart") and (spot.Position - root.Position).Magnitude <= Config.Digging.Range then
 					nearestSpot = spot
 					break
 				end
@@ -227,7 +227,7 @@ task.spawn(function()
 	for _, spot in ipairs(digSpots:GetChildren()) do
 		if spot:IsA("BasePart") and not spot:FindFirstChildOfClass("ClickDetector") then
 			local detector = Instance.new("ClickDetector")
-			detector.MaxActivationDistance = 16
+			detector.MaxActivationDistance = Config.Digging.Range
 			detector.Parent = spot
 			detector.MouseClick:Connect(function()
 				DigWorm:FireServer(spot.Name)
@@ -612,6 +612,10 @@ end
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
 	if triggerPlayer ~= player then
+		return
+	end
+	if prompt.Name == "BukaWarung" then
+		warung.Visible = true
 		return
 	end
 	-- Prompt "Nyangkul Cacing" di DigSpots: sambungkan ke DiggingSystem.

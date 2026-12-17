@@ -1,6 +1,6 @@
 -- FishingSystem.server.lua — GALATAMA: LELE
 -- Mekanik mancing server-authoritative (ARCHITECTURE.md S4 & S6):
--- CastRod -> validasi PondZone/sesi/gear/umpan -> timer gigitan -> RNG Config
+-- CastRod -> validasi empang/sesi/gear/umpan -> timer gigitan -> RNG Config
 -- -> HookFish -> ReelResult (anti instant-win) -> Perak + skor lomba.
 
 local Players = game:GetService("Players")
@@ -23,17 +23,40 @@ local SessionManager = _G.SessionManager
 local PendingCatches: { [Player]: table } = {}
 local activeCast: { [Player]: boolean } = {}
 
-local function insidePondZone(position: Vector3): boolean
-	local pond = Workspace:FindFirstChild("PondZone")
-	if not pond or not pond:IsA("BasePart") then
-		return false
-	end
-	local localPos = pond.CFrame:PointToObjectSpace(position)
+-- Mode berasal dari SessionManager, bukan nama kolam yang dikirim client.
+local function castError(player: Player, mode: string, target: Vector3): string?
+	local daily = mode == "HARIAN"
+	local pond = Workspace:FindFirstChild(daily and "PondHarian" or "PondGalatama")
+	if not pond or not pond:IsA("BasePart") then return "Empang belum siap" end
 	local half = pond.Size / 2
-	return math.abs(localPos.X) <= half.X
-		and math.abs(localPos.Z) <= half.Z
-		and localPos.Y >= -half.Y - 2
-		and localPos.Y <= half.Y + 6
+	local hit = target - pond.Position
+	if not (math.abs(hit.X) <= half.X and math.abs(hit.Z) <= half.Z and math.abs(hit.Y - half.Y) <= 0.5) then
+		return daily and "Mancing Harian di empang selatan" or "Lempar ke Empang Galatama"
+	end
+	local pos = player.Character.HumanoidRootPart.Position
+	if daily then
+		local offset = pos - pond.Position
+		local dx = math.max(0, math.abs(offset.X) - half.X)
+		local dz = math.max(0, math.abs(offset.Z) - half.Z)
+		if dx*dx + dz*dz > 49 or pos.Y < target.Y or (pos - target).Magnitude > 26 then
+			return "Dekati tepi Empang Harian"
+		end
+		return nil
+	end
+	local id = player:GetAttribute("LapakId")
+	local lapaks = Workspace:FindFirstChild("Lapaks")
+	local lapak = id and lapaks and lapaks:FindFirstChild("Lapak_" .. id)
+	if not lapak or not lapak:IsA("BasePart") then return "Tunggu undian lapak" end
+	local offset = pos - lapak.Position
+	if math.abs(offset.X) >= lapak.Size.X/2 or math.abs(offset.Z) > 4 or pos.Y < target.Y then
+		return "Kembali ke L" .. id .. " untuk memancing"
+	end
+	-- Batasi ke lajur sendiri dan setengah kolam terdekat agar tali tidak silang.
+	local side = math.sign(lapak.Position.Z - pond.Position.Z)
+	if math.abs(target.X - lapak.Position.X) >= lapak.Size.X/2 or hit.Z * side < 1 then
+		return "Lempar lurus di depan L" .. id
+	end
+	return nil
 end
 
 local function playerAtCorner(player: Player): boolean
@@ -139,7 +162,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 	if not player.Character or not player.Character:FindFirstChild("HumanoidRootPart") then
 		return
 	end
-	if typeof(targetPosition) ~= "Vector3" or not insidePondZone(targetPosition) then
+	if typeof(targetPosition) ~= "Vector3" then
 		return
 	end
 
@@ -149,19 +172,10 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		return
 	end
 
-	if mode == "GALATAMA" then
-		local lapakId = player:GetAttribute("LapakId")
-		local lapaks = Workspace:FindFirstChild("Lapaks")
-		local lapak = lapakId and lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
-		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if lapak and lapak:IsA("BasePart") and hrp then
-			local dx = hrp.Position.X - lapak.Position.X
-			local dz = hrp.Position.Z - lapak.Position.Z
-			if math.sqrt(dx * dx + dz * dz) > 14 then
-				CastRejected:FireClient(player, "Kembali ke Lapak " .. lapakId .. " untuk memancing")
-				return
-			end
-		end
+	local problem = castError(player, mode, targetPosition)
+	if problem then
+		CastRejected:FireClient(player, problem)
+		return
 	end
 
 	local data = DataManager.GetData(player)
@@ -225,6 +239,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		-- Sesi bisa berganti selama menunggu gigitan; cek ulang izin.
 		local stillAllowed, stillMode = SessionManager.CanPlayerFish(player)
 		if not stillAllowed or stillMode ~= mode then
+			CastRejected:FireClient(player, "Sesi berubah, lempar lagi di empang yang sesuai")
 			return
 		end
 
