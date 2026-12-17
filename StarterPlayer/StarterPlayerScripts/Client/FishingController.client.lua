@@ -73,6 +73,8 @@ local function showBobber(targetPos: Vector3)
 	linePart.CanCollide = false
 	linePart.Color = Color3.fromRGB(235, 235, 235)
 	linePart.Material = Enum.Material.SmoothPlastic
+	linePart.Size = Vector3.new(0.05, 0.05, 0.05)
+	linePart.Transparency = 1
 	linePart.Parent = Workspace
 	rodPart = Instance.new("Part")
 	rodPart.Name = "Joran"
@@ -80,6 +82,8 @@ local function showBobber(targetPos: Vector3)
 	rodPart.CanCollide = false
 	rodPart.Color = Color3.fromRGB(90, 60, 35)
 	rodPart.Material = Enum.Material.Wood
+	rodPart.Size = Vector3.new(0.12, 0.12, 0.12)
+	rodPart.Transparency = 1
 	rodPart.Parent = Workspace
 end
 
@@ -98,6 +102,8 @@ RunService.RenderStepped:Connect(function()
 			local mid = (from + to) / 2
 			linePart.Size = Vector3.new(0.05, 0.05, (to - from).Magnitude)
 			linePart.CFrame = CFrame.lookAt(mid, to)
+			linePart.Transparency = 0
+			rodPart.Transparency = 0
 		end
 	end
 end)
