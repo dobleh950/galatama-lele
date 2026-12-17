@@ -10,6 +10,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local InsertService = game:GetService("InsertService")
 local Workspace = game:GetService("Workspace")
+local Players = game:GetService("Players")
 
 local Config = nil
 local shared = ReplicatedStorage:FindFirstChild("Shared")
@@ -26,7 +27,7 @@ local AssetIds = (Config and Config.AssetIds) or { Chair = 0, Bucket = 0, Catfis
 -- Kolam 170x52 (dulu 120x36), lapak spacing 20 (dulu 14), jalan belakang lapak.
 local POND_LENGTH = 170
 local POND_WIDTH = 52
-local POND_DEPTH = 4
+local POND_DEPTH = 9 -- air dalam: permukaan y=1.2, dasar y=-6.5 (lebih dalam dari karakter)
 local LAPAK_SPACING = 20
 local ROW_Z = POND_WIDTH / 2 + 9 -- pusat deret lapak: |z| = 35
 local PLATFORM_TOP = 1.5 -- permukaan platform lapak
@@ -271,9 +272,20 @@ local function build()
 	decor.Name = "EmpangDecor"
 	decor.Parent = Workspace
 
-	-- Tanah luas + jalan setapak kerikil mengelilingi kolam
-	makePart("Ground", Vector3.new(FENCE_X * 2 + 40, 1, FENCE_Z * 2 + 40), CFrame.new(0, -0.5, 0),
-		COLORS.grass, Enum.Material.Grass, decor)
+	-- Tanah luas + jalan setapak kerikil mengelilingi kolam.
+	-- Tanah DIBELAH mengelilingi kolam: slab utuh lama menutup kolam di y=0
+	-- sehingga pemain bisa jalan di atas air. Sekarang tengah kolam terbuka.
+	local groundW, groundD = FENCE_X * 2 + 40, FENCE_Z * 2 + 40
+	local sideD = (groundD - POND_WIDTH) / 2
+	local sideW = (groundW - POND_LENGTH) / 2
+	makePart("GroundUtara", Vector3.new(groundW, 1, sideD),
+		CFrame.new(0, -0.5, -(POND_WIDTH / 2 + sideD / 2)), COLORS.grass, Enum.Material.Grass, decor)
+	makePart("GroundSelatan", Vector3.new(groundW, 1, sideD),
+		CFrame.new(0, -0.5, POND_WIDTH / 2 + sideD / 2), COLORS.grass, Enum.Material.Grass, decor)
+	makePart("GroundBarat", Vector3.new(sideW, 1, POND_WIDTH),
+		CFrame.new(-(POND_LENGTH / 2 + sideW / 2), -0.5, 0), COLORS.grass, Enum.Material.Grass, decor)
+	makePart("GroundTimur", Vector3.new(sideW, 1, POND_WIDTH),
+		CFrame.new(POND_LENGTH / 2 + sideW / 2, -0.5, 0), COLORS.grass, Enum.Material.Grass, decor)
 	for _, s in ipairs({ -1, 1 }) do
 		-- Jalan belakang lapak (di bawah kanopi belakang + jalur jalan)
 		makePart("JalanBelakang", Vector3.new(POND_LENGTH + 36, 0.4, 13),
@@ -302,12 +314,20 @@ local function build()
 		CFrame.new(-(POND_LENGTH / 2 + rimW / 2), rimH / 2, 0), COLORS.concrete, Enum.Material.Concrete, decor)
 	makePart("PondRimTimur", Vector3.new(rimW, rimH, POND_WIDTH),
 		CFrame.new(POND_LENGTH / 2 + rimW / 2, rimH / 2, 0), COLORS.concrete, Enum.Material.Concrete, decor)
-	makePart("PondFloor", Vector3.new(POND_LENGTH, 1, POND_WIDTH), CFrame.new(0, -3.5, 0),
+	makePart("PondFloor", Vector3.new(POND_LENGTH, 1, POND_WIDTH), CFrame.new(0, -7, 0),
 		COLORS.pondFloor, Enum.Material.Slate, decor)
+	-- Dinding dalam kolam dari dasar (-6.5) sampai bibir (1.6): tidak bisa
+	-- berenang/berdiri di bawah bibir atau tembus ke bawah lapak.
+	for _, s in ipairs({ -1, 1 }) do
+		makePart("PondWall", Vector3.new(POND_LENGTH, 8.2, 1),
+			CFrame.new(0, -2.5, s * (POND_WIDTH / 2 - 0.5)), COLORS.pondFloor, Enum.Material.Slate, decor)
+		makePart("PondWall", Vector3.new(1, 8.2, POND_WIDTH),
+			CFrame.new(s * (POND_LENGTH / 2 - 0.5), -2.5, 0), COLORS.pondFloor, Enum.Material.Slate, decor)
+	end
 
 	-- PondZone: area air untuk validasi kail (CanCollide mati, permukaan di bawah bibir)
 	local pond = makePart("PondZone", Vector3.new(POND_LENGTH, POND_DEPTH, POND_WIDTH),
-		CFrame.new(0, 0.2, 0), COLORS.water, Enum.Material.Glass, Workspace)
+		CFrame.new(0, -3.3, 0), COLORS.water, Enum.Material.Glass, Workspace)
 	pond.Transparency = 0.22
 	pond.Reflectance = 0.35
 	pond.CanCollide = false
@@ -692,12 +712,36 @@ local function build()
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "SpawnLocation"
 	spawn.Size = Vector3.new(10, 1, 10)
-	spawn.CFrame = CFrame.new(-FENCE_X + 14, 0.9, 0)
+	-- Di gerbang Barat di atas JalanMasuk, menghadap Timur ke empang.
+	spawn.CFrame = CFrame.new(-FENCE_X + 14, 0.9, 0) * CFrame.Angles(0, -math.pi / 2, 0)
 	spawn.Color = COLORS.concreteDark
 	spawn.Material = Enum.Material.Concrete
 	spawn.Anchored = true
 	spawn.Neutral = true
+	spawn.Enabled = true
 	spawn.Parent = Workspace
+	-- Hapus SpawnLocation bawaan place (di tengah) agar tidak dipilih acak.
+	for _, inst in ipairs(Workspace:GetDescendants()) do
+		if inst:IsA("SpawnLocation") and inst ~= spawn then
+			inst:Destroy()
+		end
+	end
+	-- Jaga-jaga: karakter yang tetap lahir di area kolam dipindah ke gerbang.
+	local function guardSpawn(player: Player)
+		player.CharacterAdded:Connect(function(character)
+			task.defer(function()
+				local hrp = character:FindFirstChild("HumanoidRootPart")
+				if hrp and math.abs(hrp.Position.X) < POND_LENGTH / 2 + 6
+					and math.abs(hrp.Position.Z) < POND_WIDTH / 2 + 6 then
+					hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
+				end
+			end)
+		end)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		guardSpawn(player)
+	end
+	Players.PlayerAdded:Connect(guardSpawn)
 
 	-- ===== Pagar kayu keliling (celah gerbang di Barat) =====
 	local fence = Instance.new("Folder")
@@ -707,17 +751,17 @@ local function build()
 		local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
 		local yawF = math.atan2(-(z2 - z1), x2 - x1)
 		local mid = CFrame.new((x1 + x2) / 2, 0, (z1 + z2) / 2) * CFrame.Angles(0, yawF, 0)
-		makePart("PagarPanel", Vector3.new(length, 6.5, 0.4), mid * CFrame.new(0, 3.25, 0),
-			COLORS.wood, Enum.Material.WoodPlanks, fence)
-		makePart("PagarRelAtas", Vector3.new(length, 0.5, 0.7), mid * CFrame.new(0, 6.2, 0),
+		makePart("PagarPanel", Vector3.new(length, 8, 0.5), mid * CFrame.new(0, 4, 0),
+			COLORS.woodLight, Enum.Material.WoodPlanks, fence)
+		makePart("PagarRelAtas", Vector3.new(length, 0.6, 0.8), mid * CFrame.new(0, 7.8, 0),
 			COLORS.woodDark, Enum.Material.Wood, fence)
 		-- Bilah vertikal tipis di muka panel: pagar tidak rata polos.
 		local slats = math.floor(length / 7)
 		for i = 0, slats do
 			local lx = -length / 2 + 3 + i * 7
 			if lx < length / 2 - 2 then
-				makePart("BilahPagar", Vector3.new(0.55, 6.9, 0.62),
-					mid * CFrame.new(lx, 3.45, 0),
+				makePart("BilahPagar", Vector3.new(0.55, 8.4, 0.72),
+					mid * CFrame.new(lx, 4.2, 0),
 					i % 2 == 0 and COLORS.woodLight or COLORS.wood,
 					Enum.Material.Wood, fence).CanCollide = false
 			end
@@ -725,8 +769,8 @@ local function build()
 		local posts = math.max(2, math.floor(length / 14))
 		for i = 0, posts do
 			local t = i / posts
-			makePart("TiangPagar", Vector3.new(0.8, 7.4, 0.8),
-				CFrame.new(x1 + (x2 - x1) * t, 3.7, z1 + (z2 - z1) * t),
+			makePart("TiangPagar", Vector3.new(0.9, 9, 0.9),
+				CFrame.new(x1 + (x2 - x1) * t, 4.5, z1 + (z2 - z1) * t),
 				COLORS.woodDark, Enum.Material.Wood, fence)
 		end
 	end
