@@ -103,24 +103,23 @@ function SessionManager.RegisterGalatama(player: Player): (boolean, string)
 	if not data then
 		return false, "Data belum selesai dimuat"
 	end
-	local lapakId = freeLapak(data.CornerSpotOwned == true)
-	if not lapakId then
+	if participantCount() >= 15 then
 		return false, "Semua lapak penuh"
 	end
 	if not DataManager.DeductCoins(player, Config.Tickets.Galatama) then
 		return false, "Perak tidak cukup untuk tiket Galatama"
 	end
 	participants[player] = {
-		LapakId = lapakId,
+		LapakId = 0, -- diundi saat ACTIVE
 		CornerRented = false,
+		CornerOwned = data.CornerSpotOwned == true,
 		Heaviest = 0,
 		TotalWeight = 0,
 		CatchCount = 0,
 		IkanPita = false,
 	}
-	lapakOwner[lapakId] = player
-	player:SetAttribute("LapakId", lapakId)
-	return true, "Terdaftar di Lapak_" .. lapakId
+	player:SetAttribute("LapakId", 0)
+	return true, "Terdaftar di sesi Galatama — lapak diundi saat lomba mulai. Tiket hangus jika keluar"
 end
 
 function SessionManager.RentCornerLapak(player: Player): (boolean, string)
@@ -131,28 +130,23 @@ function SessionManager.RentCornerLapak(player: Player): (boolean, string)
 	if not entry then
 		return false, "Daftar Galatama dulu sebelum sewa pojokan"
 	end
-	if isCorner(entry.LapakId) then
-		return false, "Sudah di lapak pojokan"
+	if entry.CornerRented or entry.CornerOwned then
+		return false, "Sudah punya hak lapak pojokan"
 	end
-	local cornerId = nil
-	for _, id in ipairs(CORNER_IDS) do
-		if not lapakOwner[id] then
-			cornerId = id
-			break
+	local cornerRights = 0
+	for _, other in pairs(participants) do
+		if other.CornerRented or other.CornerOwned then
+			cornerRights += 1
 		end
 	end
-	if not cornerId then
+	if cornerRights >= #CORNER_IDS then
 		return false, "Lapak pojokan sudah penuh"
 	end
 	if not DataManager.DeductCoins(player, Config.Lapaks.CornerRentPerSession) then
 		return false, "Perak tidak cukup untuk sewa pojokan"
 	end
-	lapakOwner[entry.LapakId] = nil
-	entry.LapakId = cornerId
 	entry.CornerRented = true
-	lapakOwner[cornerId] = player
-	player:SetAttribute("LapakId", cornerId)
-	return true, "Pindah ke lapak pojokan Lapak_" .. cornerId
+	return true, "Hak pojokan sesi ini aktif — nomor lapak diundi saat lomba mulai"
 end
 
 function SessionManager.BuyHarianTicket(player: Player): (boolean, string)
@@ -213,7 +207,94 @@ local function prizeFor(count: number): number
 	return 0
 end
 
+local function shuffle(list: table)
+	for i = #list, 2, -1 do
+		local j = math.random(i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+local function teleportToLapak(player: Player, lapakId: number)
+	pcall(function()
+		local character = player.Character
+		local hrp = character and character:FindFirstChild("HumanoidRootPart")
+		local lapaks = game:GetService("Workspace"):FindFirstChild("Lapaks")
+		local lapak = lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
+		if not hrp or not lapak or not lapak:IsA("BasePart") then
+			return
+		end
+		local seat = lapak:FindFirstChild("Seat")
+		local basePos = seat and seat:IsA("BasePart") and seat.Position or lapak.Position
+		local pond = game:GetService("Workspace"):FindFirstChild("PondZone")
+		local target = pond and pond:IsA("BasePart") and Vector3.new(basePos.X, basePos.Y, pond.Position.Z) or basePos
+		hrp.CFrame = CFrame.lookAt(basePos + Vector3.new(0, 3, 0), Vector3.new(target.X, basePos.Y + 3, target.Z))
+	end)
+end
+
+local function drawLapaks()
+	local cornerPool, regularPool = {}, {}
+	for player, entry in pairs(participants) do
+		player:SetAttribute("CornerFullNotice", false)
+		if entry.CornerRented or entry.CornerOwned then
+			table.insert(cornerPool, player)
+		else
+			table.insert(regularPool, player)
+		end
+	end
+	shuffle(cornerPool)
+	local cornerIds = table.clone(CORNER_IDS)
+	shuffle(cornerIds)
+	local regularIds = {}
+	for id = 1, 15 do
+		if not isCorner(id) then
+			table.insert(regularIds, id)
+		end
+	end
+	shuffle(regularIds)
+	lapakOwner = {}
+	for i, player in ipairs(cornerPool) do
+		if i <= #cornerIds then
+			local id = cornerIds[i]
+			participants[player].LapakId = id
+			lapakOwner[id] = player
+			player:SetAttribute("LapakId", id)
+		else
+			table.insert(regularPool, player)
+			SessionUpdate:FireClient(player, state, timeLeft, leaderboardData())
+			player:SetAttribute("CornerFullNotice", true)
+		end
+	end
+	-- Pojokan kosong (hak pojokan <4) masuk pool reguler agar 15 peserta muat.
+	for i = #cornerPool + 1, #cornerIds do
+		table.insert(regularIds, cornerIds[i])
+	end
+	shuffle(regularPool)
+	shuffle(regularIds)
+	for i, player in ipairs(regularPool) do
+		local id = regularIds[i]
+		if id then
+			participants[player].LapakId = id
+			lapakOwner[id] = player
+			player:SetAttribute("LapakId", id)
+		end
+	end
+	for player, entry in pairs(participants) do
+		if entry.LapakId and entry.LapakId > 0 then
+			teleportToLapak(player, entry.LapakId)
+			local conn
+			conn = player.CharacterAdded:Connect(function()
+				if conn then conn:Disconnect() end
+				if state == "ACTIVE" and participants[player] then
+					task.wait(0.5)
+					teleportToLapak(player, participants[player].LapakId)
+				end
+			end)
+		end
+	end
+end
+
 local function startActive()
+	drawLapaks()
 	ikanPitaAvailable = false
 	for player in pairs(participants) do
 		local data = DataManager.GetData(player)

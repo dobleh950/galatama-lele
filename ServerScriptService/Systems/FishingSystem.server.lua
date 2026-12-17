@@ -149,6 +149,21 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		return
 	end
 
+	if mode == "GALATAMA" then
+		local lapakId = player:GetAttribute("LapakId")
+		local lapaks = Workspace:FindFirstChild("Lapaks")
+		local lapak = lapakId and lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if lapak and lapak:IsA("BasePart") and hrp then
+			local dx = hrp.Position.X - lapak.Position.X
+			local dz = hrp.Position.Z - lapak.Position.Z
+			if math.sqrt(dx * dx + dz * dz) > 14 then
+				CastRejected:FireClient(player, "Kembali ke Lapak " .. lapakId .. " untuk memancing")
+				return
+			end
+		end
+	end
+
 	local data = DataManager.GetData(player)
 	if not data then
 		return

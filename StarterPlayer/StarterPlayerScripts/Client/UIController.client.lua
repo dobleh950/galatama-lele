@@ -99,6 +99,11 @@ local baitButton = rowButton(2)
 local essenButton = rowButton(3)
 
 local function refreshHud()
+player:GetAttributeChangedSignal("CornerFullNotice"):Connect(function()
+	if player:GetAttribute("CornerFullNotice") then
+		showToast("Slot pojokan penuh di sesi ini — kamu dapat lapak reguler")
+	end
+end)
 	local coins = player:GetAttribute("Coins") or 0
 	perakValue.Text = string.format("%.1f", coins / 10)
 	local rod = player:GetAttribute("EquippedRod") or "none"
@@ -132,7 +137,7 @@ end
 refreshHud()
 
 -- Tombol aksi sesi di kanan, hanya fase WAITING
-local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama\n1.0 Perak",
+local registerButton = UIComponents.CreateButton(gui, "Daftar Galatama\n1.0 Perak · Tiket hangus jika keluar",
 	UDim2.fromScale(0.145, 0.068), UDim2.fromScale(0.915, 0.20), "primary")
 local harianButton = UIComponents.CreateButton(gui, "Mancing Harian\n0.5 Perak",
 	UDim2.fromScale(0.145, 0.068), UDim2.fromScale(0.915, 0.285))
@@ -273,7 +278,7 @@ shopItem(gearPage, "Senar PE", "15.0 Perak", "buy_line", "pe")
 shopItem(baitPage, "Cacing 5x", "2.0 Perak", "buy_bait", "cacing")
 shopItem(baitPage, "Pelet 10x", "2.0 Perak", "buy_bait", "pelet")
 shopItem(baitPage, "Essen Oplosan", "5.0 Perak", "buy_essen", "oplosan")
-shopItem(baitPage, "Hak Milik Pojokan", "250.0 Perak", "buy_corner_perm", "")
+shopItem(baitPage, "Hak Milik Pojokan — prioritas undian pojokan (4 kursi/server)", "250.0 Perak", "buy_corner_perm", "")
 
 for _, product in ipairs(Config.DevProducts) do
 	local perak = product.Coins / 10

@@ -141,7 +141,7 @@ handlers.buy_corner_perm = function(player, data, _itemId)
 	end
 	data.CornerSpotOwned = true
 	DataManager.SyncClientData(player)
-	return true, "Hak milik lapak pojokan dibeli (" .. Config.FormatPerak(price) .. ")"
+	return true, "Hak milik pojokan dibeli. Beri prioritas undian Lapak Pojokan per sesi (slot terbatas 4 kursi/server)."
 end
 
 handlers.register_galatama = function(player, _data, _itemId)
