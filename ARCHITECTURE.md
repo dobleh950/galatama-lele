@@ -34,8 +34,17 @@
   - Deret Utara (menghadap Selatan): `Lapak_1` s/d `Lapak_8`
   - Deret Selatan (menghadap Utara): `Lapak_9` s/d `Lapak_15`
   - 4 Lapak Pojokan VIP (ujung tiap deret): `Lapak_1`, `Lapak_8`, `Lapak_9`, `Lapak_15` (Attribute `IsCorner = true`).
-- `Workspace.DigSpots` -> Folder berisi `Spot_1` s/d `Spot_4` (Part tanah gembur di area kebun belakang luar kolam).
-- `Workspace.PondZone` -> Part area air kolam persegi panjang di antara kedua deret lapak untuk validasi jatuhnya kail.
+- `Workspace.DigSpots` -> Folder berisi `Spot_1` s/d `Spot_4` (Part tanah gembur di kebun utara, `Z = -34..-22`).
+- `Workspace.PondGalatama` -> Part permukaan air 64 × 26 di `Z = 0`; zona kolam utama, validasi lempar Galatama.
+- `Workspace.PondHarian` -> Part permukaan air 48 × 20 di `Z = 51`; zona kolam pendidikan, validasi lempar Harian.
+- `Workspace.EmpangDecor` -> Semua properti dekor:
+  - `KebunCacing`: permukaan tanah 64 × 12 di `Z = -28`.
+  - `WarungEmpang`: bangku/tiang/atap + `Meja` yang membawa prompt `BukaWarung`.
+  - `PapanKlasemen`: papan 12 × 4 dengan `SurfaceGui.Skor` yang ditulis `SessionManager`.
+  - `BangkuHarian`: bangku kayu panjang tanpa atribut lapak/undian (`Z = 38` dan `64`).
+  - `KanopiUtara` / `KanopiSelatan`: atap seng, balok, dan tiang di sela lapak.
+- `Workspace.KuliSerokSpot` -> Part 4.8 × 4 dengan prompt `Serok Sampah` di tepi plaza timur.
+- Tidak ada lagi `Workspace.PondZone`; sistem server memilih `PondGalatama` atau `PondHarian` berdasarkan `SessionManager`.
 
 ## 4. DAFTAR REMOTES (`ReplicatedStorage.Remotes`)
 - `CastRod` (RemoteEvent) | Client -> Server: `(targetPosition: Vector3, baitId: string, essenId: string?)`

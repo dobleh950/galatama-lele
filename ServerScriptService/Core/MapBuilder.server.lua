@@ -205,7 +205,7 @@ end
 
 local function paths()
 	part(decor, "Plaza", V(74, 0.24, 20), CF(0, 0.12, 30), rgb(210, 183, 139), M.Pavement, true)
-	part(decor, "JalanMasuk", V(6, 0.36, 21), CF(3, 0.18, 24.5), krem, M.Concrete, true)
+	part(decor, "JalanMasuk", V(6, 0.36, 26), CF(3, 0.18, 28), krem, M.Concrete, true)
 	for _, s in ipairs({ -1, 1 }) do
 		part(decor, "Setapak", V(5, 0.21, 48), CF(s*36, 0.105, -3), beton, M.Ground, true)
 		part(decor, "SetapakHarian", V(5, 0.21, 26), CF(s*28, 0.105, 53), beton, M.Ground, true)
@@ -282,8 +282,8 @@ local function fences()
 	run(EAST, NORTH, EAST, SOUTH)
 	run(WEST, NORTH, WEST, 19)
 	run(WEST, 29, WEST, SOUTH)
-	run(-24, 35, -0.2, 35)
-	run(6.2, 35, 24, 35)
+	run(-37, 40, -24, 40)
+	run(24, 40, 37, 40)
 	for _, z in ipairs({ 19, 29 }) do
 		part(fence, "TiangGerbang", V(0.65, 8.5, 0.65), CF(WEST, 4.25, z), jati, M.Wood, true)
 	end
