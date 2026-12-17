@@ -230,7 +230,7 @@ function UIComponents.CreateTensionBar(parent: Instance)
 	local label = Instance.new("TextLabel")
 	label.Name = "Label"
 	label.Size = UDim2.fromScale(1.15, 1.15)
-	label.Position = UDim2.fromScale(0.5, -1.05)
+	label.Position = UDim2.fromScale(0.5, -3.8) -- di atas tombol TARIK!, bukan tertutup
 	label.AnchorPoint = Vector2.new(0.5, 0.5)
 	label.Text = "TEKAN [E] / TARIK!"
 	styleText(label, 26)

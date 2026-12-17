@@ -252,7 +252,7 @@ end)
 
 -- Tombol kecil KODE: kotak input + Klaim (validasi & klaim 1x di server)
 local codeButton = UIComponents.CreateButton(gui, "KODE",
-	UDim2.fromScale(0.11, 0.062), UDim2.fromScale(0.025, 0.055), "primary")
+	UDim2.fromScale(0.11, 0.062), UDim2.fromScale(0.025, 0.72), "primary") -- kiri bawah, jauh dari TopBar
 local redeemBox = UIComponents.CreatePanel(gui, UDim2.fromScale(0.34, 0.24), UDim2.fromScale(0.5, 0.17), "REDEEM KODE")
 redeemBox.Visible = false
 local codeBox = Instance.new("TextBox")

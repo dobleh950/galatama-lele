@@ -7,7 +7,7 @@ local function objectText(seat)
 	local node = seat.Parent
 	while node and node ~= Workspace do
 		local name = node.Name or ""
-		if name == "BangkuHarian" then return "Empang Harian" end
+		if name == "BangkuHarian" then return "Kursi Harian" end
 		local id = name:match("^Lapak_(%d+)$")
 		if id then return "Lapak " .. id end
 		node = node.Parent
@@ -16,17 +16,32 @@ local function objectText(seat)
 end
 
 local function configure(seat)
-	if seat:GetAttribute("BenchPrompt") then return end
+	local existing = seat:FindFirstChildOfClass("ProximityPrompt")
+	if seat:GetAttribute("BenchPrompt") and existing and existing:GetAttribute("BenchHooked") then
+		-- Prompt lama: perbarui properti tanpa menggandakan handler.
+		existing.ActionText = "Duduk"
+		existing.ObjectText = objectText(seat)
+		existing.MaxActivationDistance = 9
+		existing.RequiresLineOfSight = false
+		existing.HoldDuration = 0
+		existing.Enabled = seat.Occupant == nil
+		return
+	end
+	if seat:GetAttribute("BenchPrompt") and existing then
+		existing:Destroy() -- prompt lama tanpa marker: ganti bersih
+	end
 	seat:SetAttribute("BenchPrompt", true)
 	seat.Disabled = true -- kosong: tidak otomatis duduk saat lewat/menyentuh
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PromptDuduk"
 	prompt.ActionText = "Duduk"
 	prompt.ObjectText = objectText(seat)
-	prompt.MaxActivationDistance = 7
+	prompt.MaxActivationDistance = 9 -- mobile: jarak nyaman
 	prompt.RequiresLineOfSight = false
 	prompt.HoldDuration = 0
 	prompt.Enabled = seat.Occupant == nil
+	prompt:SetAttribute("BenchHooked", true)
 	prompt.Parent = seat
 
 	prompt.Triggered:Connect(function(player)
