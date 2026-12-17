@@ -16,38 +16,30 @@ while not _G.DataManager do
 end
 local DataManager = _G.DataManager
 
-local MAX_DISTANCE = 18 -- studs, anti-exploit gali jarak jauh
 local COOLDOWN = 2 -- detik per player
-
 local lastDigAt: { [Player]: number } = {}
 
--- Pindahkan spot ke titik acak baru di kebun belakang (sisi Selatan,
--- di belakang deret Lapak_9..15, di luar PondZone dan Lapaks).
+-- Tujuh slot di satu jalur tanah utara, hanya empat terisi. Setiap galian
+-- pindah ke slot kosong, tidak bisa menimpa spot lain atau keluar dari kebun.
 local function relocateSpot(spot: BasePart)
-	local pond = Workspace:FindFirstChild("PondZone")
-	local centerX, halfLength, gardenMinZ, gardenMaxZ = 0, 55, 36, 52
-	if pond and pond:IsA("BasePart") then
-		centerX = pond.Position.X
-		-- x dibatasi 70: spot tidak boleh pindah masuk bangunan warung (x>=77)
-		halfLength = math.min(70, math.max(10, pond.Size.X / 2 - 5))
-		gardenMinZ = pond.Position.Z + pond.Size.Z / 2 + 24 -- z>=50, di kebun belakang
-		gardenMaxZ = pond.Position.Z + pond.Size.Z / 2 + 34
-	end
-
-	-- Jauhkan dari posisi lama supaya pemain benar-benar harus jalan lagi.
-	local newPosition = spot.Position
-	for _ = 1, 10 do
-		local candidate = Vector3.new(
-			centerX + math.random(-math.floor(halfLength), math.floor(halfLength)),
-			spot.Position.Y,
-			math.random(math.ceil(gardenMinZ), math.floor(gardenMaxZ))
-		)
-		newPosition = candidate
-		if (candidate - spot.Position).Magnitude >= 12 then
-			break
+	local decor = Workspace:FindFirstChild("EmpangDecor")
+	local garden = decor and decor:FindFirstChild("KebunCacing")
+	if not garden then return end
+	local choices = {}
+	for i = -3, 3 do
+		local x = garden.Position.X + i * garden.Size.X / 8
+		local dest = Vector3.new(x, spot.Position.Y, garden.Position.Z + math.random(-3, 3))
+		local free = true
+		for _, other in ipairs(spot.Parent:GetChildren()) do
+			local gap = other == spot and 12 or 7
+			if (dest - other.Position).Magnitude < gap then
+				free = false
+				break
+			end
 		end
+		if free then table.insert(choices, dest) end
 	end
-	spot.CFrame = CFrame.new(newPosition)
+	if #choices > 0 then spot.CFrame = CFrame.new(choices[math.random(#choices)]) end
 end
 
 DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
@@ -66,7 +58,7 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	if not root or not root:IsA("BasePart") then
 		return
 	end
-	if (root.Position - spot.Position).Magnitude > MAX_DISTANCE then
+	if (root.Position - spot.Position).Magnitude > Config.Digging.Range then
 		return
 	end
 

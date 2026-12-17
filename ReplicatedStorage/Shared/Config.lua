@@ -60,6 +60,7 @@ Config.Essens = {
 
 -- Nyangkul cacing gratis di DigSpots
 Config.Digging = {
+	Range = 6, -- kebun utara: harus turun dari lapak untuk nyangkul
 	MinPerDig = 1,
 	MaxPerDig = 2,
 	MaxBag = 5, -- ditolak jika Baits.cacing >= 5

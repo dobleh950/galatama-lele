@@ -33,6 +33,7 @@ local bobber: Part? = nil
 local linePart: Part? = nil
 local rodPart: Part? = nil
 local castActive = false
+local castSerial = 0
 local reeling = false
 local holding = false
 local castOrigin: Vector3? = nil
@@ -177,6 +178,8 @@ local function castTo(targetPos: Vector3)
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
 	local essen = player:GetAttribute("SelectedEssen")
 	castActive = true
+	castSerial += 1
+	local serial = castSerial
 	castCancelled = false
 	hideToast() -- alasan penolakan lama tidak boleh nempel di lemparan baru
 	local character = player.Character
@@ -186,7 +189,7 @@ local function castTo(targetPos: Vector3)
 	CastRod:FireServer(targetPos, bait, essen)
 	-- Jika server menolak (umpan habis/sesi salah), visual dibersihkan setelah jeda.
 	task.delay(30, function()
-		if castActive and not reeling then
+		if serial == castSerial and castActive and not reeling then
 			castActive = false
 			castCancelled = false
 			castOrigin = nil
@@ -198,24 +201,29 @@ end
 local function castForward()
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local pond = Workspace:FindFirstChild("PondZone")
-	if not root or not pond then
-		return
-	end
-	local ahead = root.Position + root.CFrame.LookVector * 22
-	local localPos = pond.CFrame:PointToObjectSpace(ahead)
+	local lapakId = player:GetAttribute("LapakId") or 0
+	local pond = Workspace:FindFirstChild(lapakId > 0 and "PondGalatama" or "PondHarian")
+	if not root or not pond then return end
 	local half = pond.Size / 2
-	localPos = Vector3.new(
-		math.clamp(localPos.X, -half.X + 2, half.X - 2),
-		half.Y,
-		math.clamp(localPos.Z, -half.Z + 2, half.Z - 2)
-	)
+	local localPos
+	if lapakId > 0 then
+		local lapaks = Workspace:FindFirstChild("Lapaks")
+		local lapak = lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
+		if not lapak then return end
+		-- Lurus dari pusat lapak, berhenti sebelum lajur pemain seberang.
+		local from = pond.CFrame:PointToObjectSpace(lapak.Position)
+		localPos = Vector3.new(from.X, half.Y, from.Z * 0.3)
+	else
+		local ahead = root.Position + root.CFrame.LookVector * 12
+		local hit = pond.CFrame:PointToObjectSpace(ahead)
+		localPos = Vector3.new(math.clamp(hit.X, 2-half.X, half.X-2), half.Y, math.clamp(hit.Z, 2-half.Z, half.Z-2))
+	end
 	castTo(pond.CFrame:PointToWorldSpace(localPos))
 end
 
 castButton.MouseButton1Click:Connect(castForward)
 
--- Tap langsung ke air PondZone.
+-- Tap langsung ke salah satu permukaan air. Server mengecek tiket dan lajur.
 UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	if gameProcessed or reeling then
 		return
@@ -230,14 +238,15 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 	local ray = camera:ViewportPointToRay(input.Position.X, input.Position.Y)
 	local params = RaycastParams.new()
-	local pond = Workspace:FindFirstChild("PondZone")
-	if not pond then
-		return
+	local ponds = {}
+	for _, name in ipairs({ "PondGalatama", "PondHarian" }) do
+		local pond = Workspace:FindFirstChild(name)
+		if pond then table.insert(ponds, pond) end
 	end
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { pond }
+	params.FilterDescendantsInstances = ponds
 	local result = Workspace:Raycast(ray.Origin, ray.Direction * 300, params)
-	if result then
+	if result and result.Normal.Y > 0.9 then
 		castTo(result.Position)
 	end
 end)

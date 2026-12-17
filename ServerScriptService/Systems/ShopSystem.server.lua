@@ -207,25 +207,14 @@ handlers.repair_patis = function(player, data, _itemId)
 	return true, "Patis dilakban hitam, +" .. Config.Repair.PatisBonusSessions .. " sesi"
 end
 
--- Kuli Serok: titik kerja pinggir kolam timur, prompt dibuat di sini (bukan MapBuilder).
+-- MapBuilder menentukan lokasi kerja; sistem toko hanya menangani interaksi dan upah.
 task.spawn(function()
-	local Workspace = game:GetService("Workspace")
-	local pond = Workspace:WaitForChild("PondZone", 30)
-	if not pond or Workspace:FindFirstChild("KuliSerokSpot") then
-		return
-	end
-	local spot = Instance.new("Part")
-	spot.Name = "KuliSerokSpot"
-	spot.Size = Vector3.new(6, 1, 6)
-	spot.CFrame = CFrame.new(92, 0.6, 0)
-	spot.Color = Color3.fromRGB(70, 90, 60)
-	spot.Material = Enum.Material.Grass
-	spot.Anchored = true
-	spot.Parent = Workspace
+	local spot = game:GetService("Workspace"):WaitForChild("KuliSerokSpot", 30)
+	if not spot or not spot:IsA("BasePart") then return end
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Serok Sampah"
 	prompt.ObjectText = "Kuli Serok"
-	prompt.MaxActivationDistance = 12
+	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = spot
 	local cooldowns: { [Player]: number } = {}
@@ -235,7 +224,7 @@ task.spawn(function()
 		if not data or not hrp then
 			return
 		end
-		if (hrp.Position - spot.Position).Magnitude > 16 then
+		if (hrp.Position - spot.Position).Magnitude > prompt.MaxActivationDistance + 1 then
 			return
 		end
 		if os.clock() - (cooldowns[player] or -math.huge) < Config.KuliSerok.CooldownSec then

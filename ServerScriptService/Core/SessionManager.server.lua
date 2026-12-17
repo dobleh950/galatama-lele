@@ -23,7 +23,8 @@ local participants: { [Player]: table } = {}
 local lapakOwner: { [number]: Player } = {}
 local harianTicket: { [Player]: boolean } = {}
 
-local CORNER_IDS = { 1, 8, 9, 15 }
+local CORNER_IDS = Config.Lapaks.CornerIds
+local finalRows = {}
 
 local function isCorner(id: number): boolean
 	for _, cornerId in ipairs(CORNER_IDS) do
@@ -80,6 +81,30 @@ local function leaderboardData(): table
 		return a.Heaviest > b.Heaviest
 	end)
 	return rows
+end
+
+-- Satu snapshot untuk papan fisik di plaza dan panel hasil di layar.
+local function updateStandings(rows)
+	local decor = game:GetService("Workspace"):FindFirstChild("EmpangDecor")
+	local board = decor and decor:FindFirstChild("PapanKlasemen")
+	local score = board and board:FindFirstChild("Skor", true)
+	if not score then return end
+	local text
+	if state == "WAITING" then
+		text = string.format("Pendaftaran dibuka\n%d / %d peserta", #rows, Config.Lapaks.Total)
+	elseif #rows == 0 then
+		text = "Belum ada peserta"
+	else
+		local induk, prestasi = rows[1], rows[1]
+		for _, row in ipairs(rows) do
+			if row.TotalWeight > prestasi.TotalWeight then prestasi = row end
+		end
+		text = string.format("%s\nInduk  •  L%d  %s  %.1f kg\nPrestasi  •  L%d  %s  %.1f kg",
+			state == "RESULTS" and "HASIL AKHIR" or "SEMENTARA",
+			induk.LapakId, induk.PlayerName, induk.Heaviest,
+			prestasi.LapakId, prestasi.PlayerName, prestasi.TotalWeight)
+	end
+	if score.Text ~= text then score.Text = text end
 end
 
 local SessionManager = {}
@@ -225,19 +250,18 @@ local function teleportToLapak(player: Player, lapakId: number)
 		end
 		local seat = lapak:FindFirstChild("Seat")
 		local basePos = seat and seat:IsA("BasePart") and seat.Position or lapak.Position
-		local pond = game:GetService("Workspace"):FindFirstChild("PondZone")
-		local target = pond and pond:IsA("BasePart") and Vector3.new(basePos.X, basePos.Y, pond.Position.Z) or basePos
+		local facing = seat and seat.CFrame.LookVector or Vector3.new(0, 0, -math.sign(basePos.Z))
 		-- Lepas dari kursi dulu: SeatWeld menahan HRP, teleport saat duduk
 		-- akan ketarik balik ke kursi lama.
 		local humanoid = character:FindFirstChildOfClass("Humanoid")
 		if humanoid and humanoid.Sit then
+			local oldSeat = humanoid.SeatPart
+			local weld = oldSeat and oldSeat:FindFirstChild("SeatWeld")
+			if weld then weld:Destroy() end
 			humanoid.Sit = false
-			local weld = hrp:FindFirstChild("SeatWeld")
-			if weld then
-				weld:Destroy()
-			end
 		end
-		hrp.CFrame = CFrame.lookAt(basePos + Vector3.new(0, 3, 0), Vector3.new(target.X, basePos.Y + 3, target.Z))
+		local origin = basePos + Vector3.new(0, 3, 0)
+		hrp.CFrame = CFrame.lookAt(origin, origin + facing)
 	end)
 end
 
@@ -376,7 +400,9 @@ end)
 
 task.spawn(function()
 	while true do
-		SessionUpdate:FireAllClients(state, timeLeft, leaderboardData())
+		local rows = state == "RESULTS" and finalRows or leaderboardData()
+		SessionUpdate:FireAllClients(state, timeLeft, rows)
+		updateStandings(rows)
 		task.wait(1)
 		timeLeft -= 1
 
@@ -394,8 +420,10 @@ task.spawn(function()
 			elseif state == "ACTIVE" then
 				state = "RESULTS"
 				timeLeft = Config.Session.RESULTS
+				finalRows = leaderboardData()
 				finishResults()
 			else
+				finalRows = {}
 				state = "WAITING"
 				timeLeft = Config.Session.WAITING
 			end
