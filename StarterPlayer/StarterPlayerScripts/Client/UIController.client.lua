@@ -567,7 +567,16 @@ if player.Character then
 end
 
 ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
-	if triggerPlayer ~= player or prompt.Name ~= "SocialPrompt" then
+	if triggerPlayer ~= player then
+		return
+	end
+	-- Prompt "Nyangkul Cacing" di DigSpots: sambungkan ke DiggingSystem.
+	local spot = prompt.Parent
+	if spot and spot:IsA("BasePart") and spot.Parent and spot.Parent.Name == "DigSpots" then
+		DigWorm:FireServer(spot.Name)
+		return
+	end
+	if prompt.Name ~= "SocialPrompt" then
 		return
 	end
 	local character = prompt.Parent and prompt.Parent.Parent
