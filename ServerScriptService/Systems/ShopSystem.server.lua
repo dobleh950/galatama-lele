@@ -133,6 +133,13 @@ handlers.buy_essen = function(player, data, itemId)
 	end
 	data.Essens[itemId] = (data.Essens[itemId] or 0) + 1
 	DataManager.SyncClientData(player)
+	if itemId == "kopi" then
+		local createKopiTool = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("KopiTool"))
+		local tool = createKopiTool()
+		local backpack = player:FindFirstChild("Backpack")
+		tool.Parent = backpack or player
+		return true, "Kopi Hitam masuk Backpack, klik untuk minum"
+	end
 	return true, essen.Name .. " dibeli, stok sekarang " .. data.Essens[itemId]
 end
 

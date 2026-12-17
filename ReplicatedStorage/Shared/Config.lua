@@ -56,6 +56,7 @@ Config.Baits = {
 
 Config.Essens = {
 	oplosan = { Name = "Essen Oplosan", Price = 20 },
+	kopi = { Name = "Kopi Hitam", Price = 10 },
 }
 
 -- Nyangkul cacing gratis di DigSpots

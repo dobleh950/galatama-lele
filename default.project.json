@@ -12,6 +12,7 @@
         "ReelResult": { "$className": "RemoteEvent" },
         "CastRejected": { "$className": "RemoteEvent" },
         "DigWorm": { "$className": "RemoteEvent" },
+        "DrinkKopi": { "$className": "RemoteEvent" },
         "ShopAction": { "$className": "RemoteFunction" },
         "SessionUpdate": { "$className": "RemoteEvent" },
         "SocialAction": { "$className": "RemoteEvent" },

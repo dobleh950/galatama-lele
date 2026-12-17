@@ -14,6 +14,14 @@ local HookFish = Remotes:WaitForChild("HookFish", 10)
 local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 local CastRejected = Remotes:WaitForChild("CastRejected", 10)
 local WeeklyLeaderboard = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("WeeklyLeaderboard"))
+local KopiBuff = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("KopiBuff"))
+KopiBuff.startExpiryLoop()
+local DrinkKopi = Remotes:WaitForChild("DrinkKopi", 10)
+DrinkKopi.OnServerEvent:Connect(function(player)
+	if (player:GetAttribute("KopiCooldown") or 0) > os.time() then return end
+	player:SetAttribute("KopiCooldown", os.time() + 2)
+	KopiBuff.apply(player)
+end)
 
 while not _G.DataManager or not _G.SessionManager do
 	task.wait(0.1)
@@ -231,6 +239,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 			delay *= 0.85
 		end
 	end
+	delay *= KopiBuff.factor(player)
 
 	task.delay(delay, function()
 		activeCast[player] = nil
