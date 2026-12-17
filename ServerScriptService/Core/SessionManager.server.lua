@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local SessionAccess = require(script.Parent:WaitForChild("SessionAccess"))
 local SessionUpdate = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("SessionUpdate", 10)
 
 -- Tunggu DataManager siap (urutan start script tidak dijamin).
@@ -189,18 +190,17 @@ function SessionManager.BuyHarianTicket(player: Player): (boolean, string)
 end
 
 function SessionManager.CanPlayerFish(player: Player): (boolean, string?, string)
-	if state == "ACTIVE" then
-		if participants[player] then
-			return true, "GALATAMA", "Peserta lomba"
+	local pond = Workspace:FindFirstChild("PondGalatama")
+	local inGalatama = false
+	if pond and pond:IsA("BasePart") then
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			local half = pond.Size / 2
+			local offset = root.Position - pond.Position
+			inGalatama = math.abs(offset.X) <= half.X and math.abs(offset.Z) <= half.Z
 		end
-		return false, nil, "Bukan peserta ronde ini"
-	elseif state == "WAITING" then
-		if harianTicket[player] then
-			return true, "HARIAN", "Tiket harian aktif"
-		end
-		return false, nil, "Beli tiket Mancing Harian dulu"
 	end
-	return false, nil, "Sesi sedang pengumuman hasil"
+	return SessionAccess.decide(state, inGalatama, participants[player] ~= nil, harianTicket[player] == true)
 end
 
 function SessionManager.RecordCatch(player: Player, fishWeight: number, isIkanPita: boolean)

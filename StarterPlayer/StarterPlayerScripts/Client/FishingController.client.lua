@@ -30,6 +30,7 @@ local toast = UIComponents.CreateLabel(gui, "", UDim2.fromScale(0.6, 0.05), UDim
 toast.Visible = false
 
 local bobber: Part? = nil
+local hookedFish: Model? = nil
 local linePart: Part? = nil
 local rodPart: Part? = nil
 local castActive = false
@@ -38,6 +39,7 @@ local reeling = false
 local holding = false
 local castOrigin: Vector3? = nil
 local castCancelled = false
+local serverCancelled = false
 local toastToken = 0
 
 local function showToast(message: string)
@@ -58,6 +60,10 @@ local function hideToast()
 end
 
 local function clearVisual()
+	if hookedFish then
+		hookedFish:Destroy()
+		hookedFish = nil
+	end
 	if bobber then
 		bobber:Destroy()
 		bobber = nil
@@ -67,6 +73,43 @@ local function clearVisual()
 		linePart = nil
 	end
 	-- Joran tetap di tangan walau tidak sedang lempar.
+end
+
+ReelResult.OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		reeling = false
+		holding = false
+		serverCancelled = true
+		clearVisual()
+		showToast(payload.message or "Mancing dibatalkan.")
+	end
+end)
+
+local function inAnyMatingZone()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	for _, name in ipairs({ "PondHarian", "PondGalatama" }) do
+		local pond = Workspace:FindFirstChild(name)
+		if pond and pond:IsA("BasePart") then
+			local half = pond.Size / 2
+			local offset = root.Position - pond.Position
+			if math.abs(offset.X) <= half.X + 12 and math.abs(offset.Z) <= half.Z + 12 and root.Position.Y >= pond.Position.Y - 2 then
+				return true
+			end
+		end
+	end
+	local lapaks = Workspace:FindFirstChild("Lapaks")
+	if lapaks then
+		for _, lapak in ipairs(lapaks:GetChildren()) do
+			if lapak:IsA("BasePart") then
+				local offset = root.Position - lapak.Position
+				if math.abs(offset.X) <= lapak.Size.X / 2 + 12 and math.abs(offset.Z) <= 16 and root.Position.Y >= lapak.Position.Y - 2 then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function ensureRod()
@@ -91,17 +134,11 @@ local function showBobber(targetPos: Vector3)
 	bobber.Shape = Enum.PartType.Ball
 	bobber.Size = Vector3.new(0.55, 0.55, 0.55)
 	bobber.Position = targetPos + Vector3.new(0, 0.4, 0)
-	bobber.Color = Color3.fromRGB(80, 255, 120)
-	bobber.Material = Enum.Material.Neon
+	bobber.Color = Color3.fromRGB(194, 81, 29)
+	bobber.Material = Enum.Material.SmoothPlastic
 	bobber.Anchored = true
 	bobber.CanCollide = false
 	bobber.Parent = Workspace
-
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(90, 255, 140)
-	light.Brightness = 1.4
-	light.Range = 10
-	light.Parent = bobber
 
 	linePart = Instance.new("Part")
 	linePart.Name = "TaliPancing"
@@ -281,23 +318,44 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	-- Pelampung berkedip merah + bergetar.
 	task.spawn(function()
 		while reeling and bobber do
-			bobber.Color = Color3.fromRGB(255, 60, 50)
-			bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
-			task.wait(0.12)
-			if bobber then
-				bobber.Color = Color3.fromRGB(80, 255, 120)
+
+			if not hookedFish then
+				bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
 			end
+			task.wait(0.12)
 			task.wait(0.12)
 		end
 	end)
 
+	local bitePos = bobber and bobber.Position
+	if bitePos and not isIkanPita then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local template = assets and assets:FindFirstChild("Lele")
+		if template and template:IsA("Model") then
+			hookedFish = template:Clone()
+			hookedFish:PivotTo(CFrame.new(bitePos))
+			hookedFish.Parent = Workspace
+		end
+	end
 	local tension = 0.35
 	local progress = 0
 	local redTime = 0
 	local started = os.clock()
 	local success = false
+	local cancelReason = nil
 
 	while reeling do
+		local rodId = player:GetAttribute("EquippedRod") or "none"
+		if rodId == "none" then
+			cancelReason = "joran dilepas"
+			success = false
+			break
+		end
+		if not inAnyMatingZone() then
+			cancelReason = "keluar area"
+			success = false
+			break
+	 end
 		local dt = RunService.RenderStepped:Wait()
 		-- Ikan menarik ke merah; menahan TARIK melawan + menambah progres.
 		tension += dt * (0.25 + difficulty * 0.75)
@@ -308,6 +366,19 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 			progress += dt * 0.05
 		end
 		tension = math.clamp(tension, 0, 1)
+		if hookedFish and bobber and bitePos then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local delta = (root.Position - bitePos) * Vector3.new(1, 0, 1)
+				local direction = delta.Magnitude > 0.01 and delta.Unit or Vector3.new(0, 0, -1)
+				local lift = math.max(0, progress - 0.75) * 6
+				local hook = bitePos + direction * math.max(0, delta.Magnitude - 3) * progress + Vector3.new(0, lift, 0)
+				bobber.Position = hook
+				local wiggle = math.sin((os.clock() - started)*10) * 0.16
+				hookedFish:PivotTo(CFrame.lookAt(hook, hook + direction) * CFrame.Angles(0, wiggle, 0) * CFrame.new(0, -0.12, 1.7))
+			end
+		end
 		tensionBar.SetValue(tension)
 
 		if tension >= 0.98 then
@@ -332,7 +403,12 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	pullButton.Visible = false
 	castButton.Visible = true
 	clearVisual()
-	ReelResult:FireServer(success)
+	if cancelReason then
+		showToast("Mancing dibatalkan (" .. cancelReason .. ").")
+	end
+	if not serverCancelled then
+		ReelResult:FireServer(success)
+	end
 end)
 
 pullButton.MouseButton1Down:Connect(function()

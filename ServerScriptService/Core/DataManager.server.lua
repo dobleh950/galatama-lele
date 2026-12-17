@@ -32,6 +32,7 @@ local function defaultData()
 		OwnedRods = {},
 		FreeRodSessionsLeft = 15,
 		EquippedLine = "none",
+	LineHits = 0, -- kena mentok 100% (5x standar / 20x PE) sebelum senar putus
 		Baits = { cacing = 0, pelet = 0 },
 		Essens = {},
 		CornerSpotOwned = false,

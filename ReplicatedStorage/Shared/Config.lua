@@ -45,17 +45,18 @@ Config.Rods = {
 }
 
 Config.Lines = {
-	standar = { Name = "Senar Standar", Price = 20, Strength = 1.0 },
-	pe = { Name = "Senar PE", Price = 150, Strength = 1.5 }, -- 15.0 Perak, sinkron label UIController
+	standar = { Name = "Senar Standar", Price = 20, Strength = 1.0, SnapAt = 5 },
+	pe = { Name = "Senar PE", Price = 150, Strength = 1.5, SnapAt = 20 }, -- 15.0 Perak, sinkron label UIController
 }
 
 Config.Baits = {
-	cacing = { Name = "Umpan Cacing 5x", Price = 20, PackSize = 5, MaxBag = 5 },
-	pelet = { Name = "Umpan Pelet 10x", Price = 20, PackSize = 10, MaxBag = nil },
+	cacing = { Name = "Umpan Cacing 5x", Price = 10, PackSize = 5, MaxBag = 5 },
+	pelet = { Name = "Umpan Pelet 10x", Price = 10, PackSize = 10, MaxBag = nil },
 }
 
 Config.Essens = {
-	oplosan = { Name = "Essen Oplosan", Price = 50 },
+	oplosan = { Name = "Essen Oplosan", Price = 20 },
+	kopi = { Name = "Kopi Hitam", Price = 10 },
 }
 
 -- Nyangkul cacing gratis di DigSpots
@@ -64,6 +65,12 @@ Config.Digging = {
 	MinPerDig = 1,
 	MaxPerDig = 2,
 	MaxBag = 5, -- ditolak jika Baits.cacing >= 5
+	HoldDuration = 5, -- validasi server: cacing baru masuk setelah 5 detik penuh
+}
+
+Config.Sounds = {
+	DiggingSoundId = "rbxassetid://9114084427",
+	SplashSoundId = "rbxassetid://9117823374",
 }
 
 -- Tabel tangkapan. Chance dalam persen (total 100). Sell dalam unit.
@@ -73,7 +80,7 @@ Config.CatchTables = {
 		BiteDelayMin = 15,
 		BiteDelayMax = 25,
 		Entries = {
-			{ Id = "sampah", Name = "Sampah", Chance = 45, Sell = 0 },
+			{ Id = "sampah", Name = "Sampah", Chance = 45, Sell = 1, Weight = 0.1 },
 			{ Id = "lele_kecil", Name = "Lele Kecil", Chance = 45, Sell = 5 },
 			{ Id = "lele_sedang", Name = "Lele Sedang", Chance = 10, Sell = 10 },
 			{ Id = "lele_babon", Name = "Lele Babon", Chance = 0, SellMin = 20, SellMax = 30, MinWeightKg = 8 },
@@ -87,7 +94,7 @@ Config.CatchTables = {
 		BiteDelayMax = 12,
 		IkanPitaMinParticipants = 4, -- pita muncul pertengahan waktu jika peserta >= 4
 		Entries = {
-			{ Id = "sampah", Name = "Sampah", Chance = 20, Sell = 0 },
+			{ Id = "sampah", Name = "Sampah", Chance = 20, Sell = 1, Weight = 0.1 },
 			{ Id = "lele_kecil", Name = "Lele Kecil", Chance = 40, Sell = 5 },
 			{ Id = "lele_sedang", Name = "Lele Sedang", Chance = 30, Sell = 10 },
 			{ Id = "lele_babon", Name = "Lele Babon", Chance = 9, SellMin = 20, SellMax = 30, MinWeightKg = 8 },
@@ -140,6 +147,6 @@ Config.Social = {
 -- Anti-softlock & kasbon (unit x10).
 Config.Kasbon = { MaxDebt = 200, MaxWithdrawPerClick = 50, RepaymentRate = 0.5 }
 Config.Repair = { LakbanCost = 10, PatisBonusSessions = 5 }
-Config.KuliSerok = { RewardPerTask = 5, CooldownSec = 12 }
+Config.KuliSerok = { RewardPerTask = 5, CooldownSec = 45 } -- 45 detik/pemain: cegah spam 0.5 Perak
 
 return Config
