@@ -98,12 +98,15 @@ end
 local baitButton = rowButton(2)
 local essenButton = rowButton(3)
 
-local function refreshHud()
+-- Di luar refreshHud: kalau di dalam, tiap refresh nambah koneksi baru
+-- dan toast-nya tampil berkali-kali.
 player:GetAttributeChangedSignal("CornerFullNotice"):Connect(function()
 	if player:GetAttribute("CornerFullNotice") then
 		showToast("Slot pojokan penuh di sesi ini — kamu dapat lapak reguler")
 	end
 end)
+
+local function refreshHud()
 	local coins = player:GetAttribute("Coins") or 0
 	perakValue.Text = string.format("%.1f", coins / 10)
 	local rod = player:GetAttribute("EquippedRod") or "none"

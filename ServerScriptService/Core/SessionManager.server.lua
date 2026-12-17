@@ -227,6 +227,16 @@ local function teleportToLapak(player: Player, lapakId: number)
 		local basePos = seat and seat:IsA("BasePart") and seat.Position or lapak.Position
 		local pond = game:GetService("Workspace"):FindFirstChild("PondZone")
 		local target = pond and pond:IsA("BasePart") and Vector3.new(basePos.X, basePos.Y, pond.Position.Z) or basePos
+		-- Lepas dari kursi dulu: SeatWeld menahan HRP, teleport saat duduk
+		-- akan ketarik balik ke kursi lama.
+		local humanoid = character:FindFirstChildOfClass("Humanoid")
+		if humanoid and humanoid.Sit then
+			humanoid.Sit = false
+			local weld = hrp:FindFirstChild("SeatWeld")
+			if weld then
+				weld:Destroy()
+			end
+		end
 		hrp.CFrame = CFrame.lookAt(basePos + Vector3.new(0, 3, 0), Vector3.new(target.X, basePos.Y + 3, target.Z))
 	end)
 end
