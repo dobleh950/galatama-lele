@@ -225,6 +225,7 @@ task.spawn(function()
 	prompt.ObjectText = "Kuli Serok"
 	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
+	prompt.HoldDuration = 3 -- tahan 3 detik, cegah tap-spam
 	prompt.Parent = spot
 	local cooldowns: { [Player]: number } = {}
 	prompt.Triggered:Connect(function(player)
@@ -236,7 +237,10 @@ task.spawn(function()
 		if (hrp.Position - spot.Position).Magnitude > prompt.MaxActivationDistance + 1 then
 			return
 		end
-		if os.clock() - (cooldowns[player] or -math.huge) < Config.KuliSerok.CooldownSec then
+		local ready = (cooldowns[player] or -math.huge) + Config.KuliSerok.CooldownSec
+		if os.clock() < ready then
+			local left = math.max(1, math.ceil(ready - os.clock()))
+			SocialNotify:FireClient(player, { kind = "toast", message = "Tunggu " .. left .. "s lagi sebelum serok lagi." })
 			return
 		end
 		cooldowns[player] = os.clock()

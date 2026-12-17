@@ -11,6 +11,27 @@ local TOP_N, PARTICIPATION = 10, 30 -- unit x10: peringkat 4-10 dapat 3 Perak
 local PRIZES = { [1] = 500, [2] = 300, [3] = 150 } -- 50 / 30 / 15 Perak
 
 local weekCache, namesStore = {}, nil
+local nameCache = {}
+
+local function resolveName(userId)
+	local key = tostring(userId)
+	local cached = nameCache[key]
+	if cached then return cached end
+	local player = Players:GetPlayerByUserId(userId)
+	if player then
+		local name = player.DisplayName
+		if name == nil or name == "" then name = player.Name end
+		nameCache[key] = name
+		return name
+	end
+	local ok, name = pcall(function() return Players:GetNameFromUserIdAsync(userId) end)
+	if ok and type(name) == "string" and name ~= "" then
+		nameCache[key] = name
+		return name
+	end
+	nameCache[key] = "Player " .. tostring(userId)
+	return nameCache[key]
+end
 local cache = { heavy = {}, count = {}, week = "", resetIn = "--:--" }
 local started = false
 
@@ -87,7 +108,7 @@ function WeeklyLeaderboard.record(player, weightKg)
 		local prev = ws.heavy:GetAsync(id) or 0
 		ws.heavy:SetAsync(id, math.max(prev, grams))
 		ws.count:IncrementAsync(id, 1)
-		namesStore:SetAsync(NAMES .. "_" .. key .. "_" .. id, player.Name)
+		namesStore:SetAsync(NAMES .. "_" .. key .. "_" .. id, resolveName(player.UserId))
 	end)
 	if not ok then warn("[Weekly] Gagal merekam tangkapan", player.Name) end
 end
@@ -97,11 +118,7 @@ local function fetch(store, key)
 	if not ok then return {} end
 	local out = {}
 	for i, entry in ipairs(pages:GetCurrentPage()) do
-		local name = "Player " .. entry.key
-		if namesStore then
-			local okN, n = pcall(function() return namesStore:GetAsync(NAMES .. "_" .. key .. "_" .. entry.key) end)
-			if okN and n then name = n end
-		end
+		local name = resolveName(tonumber(entry.key) or 0)
 		out[i] = { id = entry.key, name = name, value = entry.value }
 	end
 	return out
