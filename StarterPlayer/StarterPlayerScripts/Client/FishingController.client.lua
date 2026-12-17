@@ -53,6 +53,8 @@ local function showToast(message: string)
 	end)
 end
 
+ReelResult.OnClientEvent:Connect(showToast)
+
 local function hideToast()
 	toastToken += 1
 	toast.Visible = false
@@ -96,17 +98,11 @@ local function showBobber(targetPos: Vector3)
 	bobber.Shape = Enum.PartType.Ball
 	bobber.Size = Vector3.new(0.55, 0.55, 0.55)
 	bobber.Position = targetPos + Vector3.new(0, 0.4, 0)
-	bobber.Color = Color3.fromRGB(80, 255, 120)
-	bobber.Material = Enum.Material.Neon
+	bobber.Color = Color3.fromRGB(194, 81, 29)
+	bobber.Material = Enum.Material.SmoothPlastic
 	bobber.Anchored = true
 	bobber.CanCollide = false
 	bobber.Parent = Workspace
-
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromRGB(90, 255, 140)
-	light.Brightness = 1.4
-	light.Range = 10
-	light.Parent = bobber
 
 	linePart = Instance.new("Part")
 	linePart.Name = "TaliPancing"
@@ -286,14 +282,11 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	-- Pelampung berkedip merah + bergetar.
 	task.spawn(function()
 		while reeling and bobber do
-			bobber.Color = Color3.fromRGB(255, 60, 50)
+
 			if not hookedFish then
 				bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
 			end
 			task.wait(0.12)
-			if bobber then
-				bobber.Color = Color3.fromRGB(80, 255, 120)
-			end
 			task.wait(0.12)
 		end
 	end)

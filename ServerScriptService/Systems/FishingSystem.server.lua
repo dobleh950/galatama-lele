@@ -278,9 +278,11 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	if success ~= true then
 		return -- ikan lepas / senar putus
 	end
-	if pending.SellValue > 0 then
-		DataManager.AddCoins(player, pending.SellValue)
-		DataManager.SyncClientData(player)
+	local reward = math.floor(pending.SellValue)
+	if reward > 0 and DataManager.AddCoins(player, reward) then
+		local name = pending.IsIkanPita and "Ikan Pita" or "Lele"
+		ReelResult:FireClient(player, string.format("Dapat %s %.1f kg • +%s",
+			name, pending.Weight, Config.FormatPerak(reward)))
 	end
 	if pending.Mode == "GALATAMA" and pending.Weight > 0 then
 		SessionManager.RecordCatch(player, pending.Weight, pending.IsIkanPita)

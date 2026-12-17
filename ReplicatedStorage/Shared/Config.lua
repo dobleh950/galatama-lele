@@ -50,12 +50,12 @@ Config.Lines = {
 }
 
 Config.Baits = {
-	cacing = { Name = "Umpan Cacing 5x", Price = 20, PackSize = 5, MaxBag = 5 },
-	pelet = { Name = "Umpan Pelet 10x", Price = 20, PackSize = 10, MaxBag = nil },
+	cacing = { Name = "Umpan Cacing 5x", Price = 10, PackSize = 5, MaxBag = 5 },
+	pelet = { Name = "Umpan Pelet 10x", Price = 10, PackSize = 10, MaxBag = nil },
 }
 
 Config.Essens = {
-	oplosan = { Name = "Essen Oplosan", Price = 50 },
+	oplosan = { Name = "Essen Oplosan", Price = 20 },
 }
 
 -- Nyangkul cacing gratis di DigSpots
