@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local player = Players.LocalPlayer
 local Shared = ReplicatedStorage:WaitForChild("Shared", 10)
@@ -59,6 +60,11 @@ local function hideToast()
 	toast.Visible = false
 end
 
+-- Sembunyikan prompt duduk/saat menarik ikan; selalu dipulikan ke true.
+local function setPromptsEnabled(enabled: boolean)
+	ProximityPromptService.Enabled = enabled
+end
+
 local function clearVisual()
 	if hookedFish then
 		hookedFish:Destroy()
@@ -87,6 +93,7 @@ ReelResult.OnClientEvent:Connect(function(payload)
 		serverCancelled = true
 		showToast(message)
 	end
+	setPromptsEnabled(true)
 	clearVisual()
 end)
 
@@ -315,6 +322,7 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	end
 	reeling = true
 	castActive = false
+	setPromptsEnabled(false)
 	tensionBar.SetVisible(true)
 	tensionBar.SetLabel(isIkanPita and "IKAN PITA! TARIK!" or string.format("STRIKE! %.1f kg — TARIK!", fishWeight))
 	pullButton.Visible = true
@@ -404,6 +412,7 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 
 	reeling = false
 	holding = false
+	setPromptsEnabled(true)
 	tensionBar.SetVisible(false)
 	pullButton.Visible = false
 	castButton.Visible = true
@@ -436,3 +445,13 @@ UserInputService.InputEnded:Connect(function(input)
 		holding = false
 	end
 end)
+
+-- Respawn/karakter reset: pastikan prompt tidak nyangkut false dan tarikan berhenti.
+local function resetReelingForRespawn()
+	reeling = false
+	holding = false
+	setPromptsEnabled(true)
+	clearVisual()
+end
+player.CharacterAdded:Connect(resetReelingForRespawn)
+player.CharacterRemoving:Connect(resetReelingForRespawn)
