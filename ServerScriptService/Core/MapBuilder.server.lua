@@ -91,6 +91,29 @@ local function makeSign(parent: Instance, name: string, size: Vector3, cframe: C
 	return board
 end
 
+-- Helper bentuk non-kotak: bola, silinder tegak, balok penghubung dua titik.
+local function makeBall(name: string, size: Vector3, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance): Part
+	local part = makePart(name, size, cframe, color, material, parent)
+	part.Shape = Enum.PartType.Ball
+	part.CanCollide = false
+	return part
+end
+
+local function makeCyl(name: string, height: number, diameter: number, cframe: CFrame, color: Color3, material: Enum.Material, parent: Instance): Part
+	local part = makePart(name, Vector3.new(height, diameter, diameter),
+		cframe * CFrame.Angles(0, 0, math.rad(90)), color, material, parent)
+	part.Shape = Enum.PartType.Cylinder
+	return part
+end
+
+local function beamBetween(name: string, from: Vector3, to: Vector3, thickness: number, color: Color3, material: Enum.Material, parent: Instance): Part
+	local mid = (from + to) / 2
+	local part = makePart(name, Vector3.new(thickness, thickness, (to - from).Magnitude),
+		CFrame.lookAt(mid, to), color, material, parent)
+	part.CanCollide = false
+	return part
+end
+
 -- Loader model resmi (CreatorId 1) dari Config.AssetIds, cache sekali.
 local assetCache: { [number]: Instance } = {}
 local function loadAssetCached(assetId: number): Instance?
@@ -161,17 +184,34 @@ local function makeBucketFallback(cframe: CFrame, parent: Instance)
 end
 
 local function makeTree(x: number, z: number, scale: number, parent: Instance)
-	makePart("BatangPohon", Vector3.new(1.4 * scale, 9 * scale, 1.4 * scale),
-		CFrame.new(x, 4.5 * scale, z), COLORS.trunk, Enum.Material.Wood, parent)
+	-- Batang miring bersegmen + cabang, daun berlapis warna bervariasi.
+	local lean = ((math.floor(x * 7 + z * 13) % 5) - 2) * 0.06
+	local base = Vector3.new(x, 0, z)
+	local mid = base + Vector3.new(lean * 14 * scale, 5.5 * scale, lean * 6 * scale)
+	local top = mid + Vector3.new(lean * 16 * scale, 4.5 * scale, -lean * 8 * scale)
+	beamBetween("BatangPohon", base, mid, 1.5 * scale, COLORS.trunk, Enum.Material.Wood, parent).CanCollide = true
+	beamBetween("BatangPohon", mid, top, 1.0 * scale, COLORS.trunk, Enum.Material.Wood, parent)
+	for _, dir in ipairs({ Vector3.new(-3.4, 2.2, 1), Vector3.new(3.2, 2.6, -1.2), Vector3.new(0.6, 3.2, 2.6) }) do
+		beamBetween("CabangPohon", top, top + dir * scale, 0.55 * scale, COLORS.trunk, Enum.Material.Wood, parent)
+	end
+	local leafColors = { COLORS.leaf, COLORS.leafLight, Color3.fromRGB(28, 62, 34), Color3.fromRGB(64, 108, 48) }
 	local offsets = {
-		{ 0, 11, 0, 7 }, { -3, 9, 1, 5 }, { 3, 9.5, -1, 5.5 }, { 0, 13, 0, 5 },
+		{ 0, 11.5, 0, 7.5 }, { -3.4, 9.6, 1.2, 5.2 }, { 3.4, 10, -1.2, 5.6 },
+		{ 0.6, 13.2, 0.4, 5.4 }, { -1.8, 12.4, -2.4, 4.4 }, { 2.2, 12, 2.6, 4.2 },
 	}
 	for i, o in ipairs(offsets) do
-		local leaf = makePart("DaunPohon", Vector3.new(o[4] * scale, o[4] * 0.85 * scale, o[4] * scale),
-			CFrame.new(x + o[1] * scale, o[2] * scale, z + o[3] * scale),
-			i % 2 == 0 and COLORS.leafLight or COLORS.leaf, Enum.Material.Grass, parent)
-		leaf.Shape = Enum.PartType.Ball
-		leaf.CanCollide = false
+		makeBall("DaunPohon", Vector3.new(o[4] * scale, o[4] * 0.72 * scale, o[4] * scale),
+			CFrame.new(top.X + o[1] * scale, o[2] * scale, top.Z + o[3] * scale)
+				* CFrame.Angles(0, i * 1.1, 0),
+			leafColors[(i - 1) % #leafColors + 1], Enum.Material.Grass, parent)
+	end
+	-- Akar tonjolan di pangkal
+	for i = 1, 4 do
+		local a = i * math.pi / 2 + lean * 10
+		makeBall("AkarPohon", Vector3.new(1.8 * scale, 0.7 * scale, 0.9 * scale),
+			CFrame.new(x + math.cos(a) * 1.1 * scale, 0.25, z + math.sin(a) * 1.1 * scale)
+				* CFrame.Angles(0, -a, 0),
+			COLORS.trunk, Enum.Material.Wood, parent)
 	end
 end
 
@@ -183,11 +223,49 @@ local function build()
 		end
 	end
 
-	-- Lighting malam
+	-- Lighting malam sinematik tapi ringan di HP: atmosphere + bloom tipis,
+	-- color correction hangat, fog jauh, langit berbintang. ClockTime tetap 20.
 	Lighting.ClockTime = 20
-	Lighting.Brightness = 2
-	Lighting.Ambient = Color3.fromRGB(40, 48, 70)
-	Lighting.OutdoorAmbient = Color3.fromRGB(35, 42, 62)
+	Lighting.Brightness = 1.6
+	Lighting.Ambient = Color3.fromRGB(38, 46, 68)
+	Lighting.OutdoorAmbient = Color3.fromRGB(34, 42, 64)
+	Lighting.EnvironmentDiffuseScale = 0.35
+	Lighting.EnvironmentSpecularScale = 0.6
+	Lighting.ShadowSoftness = 0.35
+	Lighting.FogColor = Color3.fromRGB(24, 32, 48)
+	Lighting.FogStart = 140
+	Lighting.FogEnd = 420
+	for _, name in ipairs({ "GalatamaAtmosphere", "GalatamaBloom", "GalatamaColor", "GalatamaSky" }) do
+		local oldFx = Lighting:FindFirstChild(name)
+		if oldFx then oldFx:Destroy() end
+	end
+	local atmosphere = Instance.new("Atmosphere")
+	atmosphere.Name = "GalatamaAtmosphere"
+	atmosphere.Density = 0.32
+	atmosphere.Offset = 0.25
+	atmosphere.Color = Color3.fromRGB(120, 140, 180)
+	atmosphere.Decay = Color3.fromRGB(40, 52, 84)
+	atmosphere.Glare = 0.15
+	atmosphere.Haze = 1.2
+	atmosphere.Parent = Lighting
+	local bloom = Instance.new("BloomEffect")
+	bloom.Name = "GalatamaBloom"
+	bloom.Intensity = 0.55
+	bloom.Size = 24
+	bloom.Threshold = 0.85
+	bloom.Parent = Lighting
+	local colorFx = Instance.new("ColorCorrectionEffect")
+	colorFx.Name = "GalatamaColor"
+	colorFx.Brightness = 0.02
+	colorFx.Contrast = 0.08
+	colorFx.Saturation = 0.12
+	colorFx.TintColor = Color3.fromRGB(255, 240, 222)
+	colorFx.Parent = Lighting
+	local sky = Instance.new("Sky")
+	sky.Name = "GalatamaSky"
+	sky.StarCount = 2500
+	sky.CelestialBodiesShown = true
+	sky.Parent = Lighting
 
 	local decor = Instance.new("Folder")
 	decor.Name = "EmpangDecor"
@@ -230,9 +308,41 @@ local function build()
 	-- PondZone: area air untuk validasi kail (CanCollide mati, permukaan di bawah bibir)
 	local pond = makePart("PondZone", Vector3.new(POND_LENGTH, POND_DEPTH, POND_WIDTH),
 		CFrame.new(0, 0.2, 0), COLORS.water, Enum.Material.Glass, Workspace)
-	pond.Transparency = 0.3
+	pond.Transparency = 0.22
+	pond.Reflectance = 0.35
 	pond.CanCollide = false
 	pond:SetAttribute("IsPondZone", true)
+	-- Permukaan air kedua: lapisan tipis lebih terang menangkap warna lampu.
+	local surface = makePart("PermukaanAir", Vector3.new(POND_LENGTH - 1, 0.12, POND_WIDTH - 1),
+		CFrame.new(0, 1.18, 0), Color3.fromRGB(52, 96, 72), Enum.Material.Glass, decor)
+	surface.Transparency = 0.45
+	surface.Reflectance = 0.5
+	surface.CanCollide = false
+	-- Tepian basah gelap di sisi dalam bibir kolam.
+	for _, s in ipairs({ -1, 1 }) do
+		local wet = makePart("TepiBasah", Vector3.new(POND_LENGTH, 0.9, 1.1),
+			CFrame.new(0, 0.85, s * (POND_WIDTH / 2 - 0.55)),
+			Color3.fromRGB(36, 48, 42), Enum.Material.Slate, decor)
+		wet.CanCollide = false
+		-- Garis pantulan lampu gantung di air sepanjang deret lapak.
+		for x = -76, 76, 8 do
+			local streak = makePart("PantulanLampu", Vector3.new(0.7, 0.06, 7),
+				CFrame.new(x, 1.27, s * (POND_WIDTH / 2 - 5.5)),
+				Color3.fromRGB(255, 196, 116), Enum.Material.Neon, decor)
+			streak.Transparency = 0.78
+			streak.CanCollide = false
+		end
+	end
+	-- Riak lingkaran tipis acak deterministik di permukaan.
+	local rippleRng = Random.new(77031)
+	for _ = 1, 26 do
+		local r = rippleRng:NextNumber(1.2, 3.2)
+		local ripple = makeCyl("RiakAir", 0.05, r * 2,
+			CFrame.new(rippleRng:NextNumber(-78, 78), 1.26, rippleRng:NextNumber(-21, 21)),
+			Color3.fromRGB(170, 220, 190), Enum.Material.Glass, decor)
+		ripple.Transparency = 0.82
+		ripple.CanCollide = false
+	end
 
 	-- ===== Lapak + kanopi kedua deret =====
 	local lapaks = Instance.new("Folder")
@@ -299,7 +409,42 @@ local function build()
 				COLORS.woodDark, Enum.Material.Wood, canopy)
 			brace.CanCollide = false
 		end
+		-- Kasau bawah atap + fascia depan (tepi atap tidak polos).
+		for x = -roofLength / 2 + 5, roofLength / 2 - 5, 10 do
+			makePart("KasauKanopi", Vector3.new(0.45, 0.45, roofDepth - 0.5),
+				roofCf * CFrame.new(x, -0.42, 0), COLORS.woodDark, Enum.Material.Wood, canopy).CanCollide = false
+		end
+		makePart("FasciaKanopi", Vector3.new(roofLength, 1.1, 0.35),
+			CFrame.new(0, frontY - 0.1, frontZ + row.facing * 0.9),
+			COLORS.wood, Enum.Material.WoodPlanks, canopy).CanCollide = false
+		-- Umbul-umbul segitiga warna-warni di bawah fascia.
+		local flagColors = {
+			Color3.fromRGB(220, 70, 55), Color3.fromRGB(245, 190, 60),
+			Color3.fromRGB(70, 170, 90), Color3.fromRGB(70, 130, 220),
+		}
+		local flagIndex = 0
+		for x = -roofLength / 2 + 4, roofLength / 2 - 4, 6 do
+			flagIndex += 1
+			local flag = Instance.new("WedgePart")
+			flag.Name = "UmbulUmbul"
+			flag.Size = Vector3.new(0.18, 1.7, 2.4)
+			flag.CFrame = CFrame.new(x, frontY - 1.45, frontZ + row.facing * 1.05)
+				* CFrame.Angles(0, 0, math.rad(90))
+			flag.Color = flagColors[(flagIndex - 1) % #flagColors + 1]
+			flag.Material = Enum.Material.Fabric
+			flag.Anchored = true
+			flag.CanCollide = false
+			flag.Parent = canopy
+		end
 		-- String lampu gantung di bawah tepi depan atap
+		-- Kabel string melengkung (sag) antar titik lampu.
+		for x = -roofLength / 2 + 6, roofLength / 2 - 14, 8 do
+			local a = Vector3.new(x, frontY - 0.55, frontZ + row.facing * 0.6)
+			local b = Vector3.new(x + 8, frontY - 0.55, frontZ + row.facing * 0.6)
+			local sagMid = (a + b) / 2 - Vector3.new(0, 0.85, 0)
+			beamBetween("KabelString", a, sagMid, 0.09, Color3.fromRGB(25, 25, 25), Enum.Material.SmoothPlastic, canopy)
+			beamBetween("KabelString", sagMid, b, 0.09, Color3.fromRGB(25, 25, 25), Enum.Material.SmoothPlastic, canopy)
+		end
 		local bulbIndex = 0
 		for x = -roofLength / 2 + 6, roofLength / 2 - 6, 8 do
 			bulbIndex += 1
@@ -331,6 +476,19 @@ local function build()
 				Enum.Material.Concrete, lapaks)
 			lapak:SetAttribute("LapakId", id)
 			lapak:SetAttribute("IsCorner", cornerIds[id] == true)
+			-- Trim kayu tepi platform + tikar anyaman di bawah kursi: tidak kotak polos.
+			makePart("TrimDepanLapak", Vector3.new(15.3, 0.35, 0.5),
+				CFrame.new(x, PLATFORM_TOP - 0.15, row.z + row.facing * 6.1),
+				COLORS.woodDark, Enum.Material.Wood, lapak).CanCollide = false
+			for _, dx in ipairs({ -7.6, 7.6 }) do
+				makePart("TrimSampingLapak", Vector3.new(0.5, 0.35, 12.3),
+					CFrame.new(x + dx, PLATFORM_TOP - 0.15, row.z),
+					COLORS.woodDark, Enum.Material.Wood, lapak).CanCollide = false
+			end
+			makePart("TikarLapak", Vector3.new(6.5, 0.12, 5),
+				CFrame.new(x - 1.5, PLATFORM_TOP + 0.06, row.z - row.facing * 0.6),
+				cornerIds[id] and Color3.fromRGB(150, 60, 48) or Color3.fromRGB(168, 132, 84),
+				Enum.Material.Fabric, lapak).CanCollide = false
 
 			-- Papan nomor di bibir kolam depan lapak, menghadap pemain/kolam
 			-- Papan nomor di pojok platform, bukan di tengah garis pandang kursi->kolam
@@ -468,6 +626,37 @@ local function build()
 		makePart("MejaTeras", Vector3.new(6, 0.35, 2.6), CFrame.new(wx + dx, 2.6, wz - wD / 2 - 5.2),
 			COLORS.wood, Enum.Material.Wood, warung)
 	end
+	-- Garis papan vertikal dinding depan + bingkai etalase.
+	for i = 0, 10 do
+		makePart("GarisPapanWarung", Vector3.new(0.28, wH - 0.4, 0.18),
+			CFrame.new(wx - wW / 2 + 1.2 + i * 2.45, wH / 2, wz - wD / 2 - 0.38),
+			COLORS.woodDark, Enum.Material.Wood, warung).CanCollide = false
+	end
+	makePart("BingkaiEtalaseAtas", Vector3.new(12.4, 0.5, 0.5),
+		CFrame.new(wx, 7.1, wz - wD / 2 - 0.2), COLORS.woodDark, Enum.Material.Wood, warung).CanCollide = false
+	-- Poster menu di dinding depan.
+	makeSign(warung, "PosterMenu", Vector3.new(4.6, 3, 0.25),
+		CFrame.new(wx - 9.5, 5.6, wz - wD / 2 - 0.55) * CFrame.Angles(0, math.pi, 0),
+		"KOPI 3RB\nINDOMIE 8RB\nES TEH 4RB", COLORS.cream, COLORS.bannerText)
+	makeSign(warung, "PosterLomba", Vector3.new(4.6, 3, 0.25),
+		CFrame.new(wx + 9.5, 5.6, wz - wD / 2 - 0.55) * CFrame.Angles(0, math.pi, 0),
+		"LOMBA GALATAMA\nTIAP MALAM!", Color3.fromRGB(255, 214, 130), COLORS.signBoard)
+	-- Peti kayu, jeriken, pot tanaman di teras warung.
+	for i, dx in ipairs({ -12.5, -11, 12 }) do
+		makePart("PetiKayu", Vector3.new(2.2, 1.8, 2.2),
+			CFrame.new(wx + dx, 1.5, wz - wD / 2 - 2.2) * CFrame.Angles(0, i * 0.35, 0),
+			COLORS.woodLight, Enum.Material.WoodPlanks, warung)
+	end
+	for _, dx in ipairs({ 10.6, 11.8 }) do
+		makeCyl("Jeriken", 2.1, 1.15, CFrame.new(wx + dx, 1.65, wz - wD / 2 - 4.6),
+			Color3.fromRGB(52, 110, 180), Enum.Material.SmoothPlastic, warung).CanCollide = false
+	end
+	for _, dx in ipairs({ -13, 13 }) do
+		makeCyl("PotTanaman", 1.3, 1.7, CFrame.new(wx + dx, 1.25, wz - wD / 2 - 5.4),
+			Color3.fromRGB(160, 84, 52), Enum.Material.Clay, warung).CanCollide = false
+		makeBall("TanamanPot", Vector3.new(2.1, 1.7, 2.1),
+			CFrame.new(wx + dx, 2.6, wz - wD / 2 - 5.4), COLORS.leafLight, Enum.Material.Grass, warung)
+	end
 	local warungLight = makePart("LampuWarung", Vector3.new(0.7, 0.7, 0.7),
 		CFrame.new(wx, wH - 1, wz - wD / 2 - 2.5), COLORS.bulb, Enum.Material.Neon, warung)
 	warungLight.Shape = Enum.PartType.Ball
@@ -522,6 +711,17 @@ local function build()
 			COLORS.wood, Enum.Material.WoodPlanks, fence)
 		makePart("PagarRelAtas", Vector3.new(length, 0.5, 0.7), mid * CFrame.new(0, 6.2, 0),
 			COLORS.woodDark, Enum.Material.Wood, fence)
+		-- Bilah vertikal tipis di muka panel: pagar tidak rata polos.
+		local slats = math.floor(length / 7)
+		for i = 0, slats do
+			local lx = -length / 2 + 3 + i * 7
+			if lx < length / 2 - 2 then
+				makePart("BilahPagar", Vector3.new(0.55, 6.9, 0.62),
+					mid * CFrame.new(lx, 3.45, 0),
+					i % 2 == 0 and COLORS.woodLight or COLORS.wood,
+					Enum.Material.Wood, fence).CanCollide = false
+			end
+		end
 		local posts = math.max(2, math.floor(length / 14))
 		for i = 0, posts do
 			local t = i / posts
@@ -591,7 +791,50 @@ local function build()
 				Enum.Material.Grass, decor)
 			bush.Shape = Enum.PartType.Ball
 			bush.CanCollide = false
+			makeBall("SemakAtas", Vector3.new(s * 0.62, s * 0.5, s * 0.62),
+				CFrame.new(x + s * 0.22, s * 0.62, z - s * 0.15),
+				COLORS.leafLight, Enum.Material.Grass, decor)
 		end
+	end
+	-- Bercak tanah/rumput bervariasi (cakram pipih) supaya tanah tidak rata.
+	for _ = 1, 44 do
+		local x = rng:NextNumber(-FENCE_X + 5, FENCE_X - 5)
+		local z = rng:NextNumber(-FENCE_Z + 5, FENCE_Z - 5)
+		local inPond = math.abs(x) < POND_LENGTH / 2 + 8 and math.abs(z) < ROW_Z + 15
+		if not inPond then
+			local d = rng:NextNumber(5, 11)
+			local patch = makeCyl("BercakTanah", 0.14, d, CFrame.new(x, 0.1, z),
+				rng:NextNumber() > 0.5 and COLORS.grassDark or Color3.fromRGB(96, 84, 58),
+				Enum.Material.Ground, decor)
+			patch.CanCollide = false
+		end
+	end
+	-- Ban bekas bertumpuk dekat gerbang & warung (dekor empang).
+	for _, spot in ipairs({ { -96, 14 }, { 74, 34 }, { -96, -14 } }) do
+		for level = 0, 1 do
+			local tire = makeCyl("BanBekas", 1.1, 3.1,
+				CFrame.new(spot[1] + level * 0.3, 0.65 + level * 1.15, spot[2]),
+				Color3.fromRGB(32, 32, 36), Enum.Material.Rubber, decor)
+			tire.CanCollide = false
+			local hole = makeCyl("LubangBan", 1.16, 1.7,
+				CFrame.new(spot[1] + level * 0.3, 0.65 + level * 1.15, spot[2]),
+				COLORS.grassDark, Enum.Material.Grass, decor)
+			hole.CanCollide = false
+		end
+	end
+	-- Tiang umbul-umbul tinggi di gerbang masuk.
+	for _, s in ipairs({ -1, 1 }) do
+		beamBetween("TiangUmbul", Vector3.new(-FENCE_X + 6, 0, s * 11),
+			Vector3.new(-FENCE_X + 6, 21, s * 11), 0.35, COLORS.woodDark, Enum.Material.Wood, decor)
+		local flag = Instance.new("WedgePart")
+		flag.Name = "UmbulGerbang"
+		flag.Size = Vector3.new(0.25, 9, 3.2)
+		flag.CFrame = CFrame.new(-FENCE_X + 6, 16.5, s * 11 + 1.7) * CFrame.Angles(0, 0, math.rad(90))
+		flag.Color = s > 0 and Color3.fromRGB(220, 70, 55) or Color3.fromRGB(245, 190, 60)
+		flag.Material = Enum.Material.Fabric
+		flag.Anchored = true
+		flag.CanCollide = false
+		flag.Parent = decor
 	end
 	-- Batu-batu tepi kolam sudut
 	for _, c in ipairs({ { -88, -30 }, { 88, -30 }, { -88, 30 }, { 88, 30 } }) do
