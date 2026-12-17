@@ -112,7 +112,8 @@ local function refreshHud()
 	perakValue.Text = string.format("%.1f", coins / 10)
 	local rod = player:GetAttribute("EquippedRod") or "none"
 	local left = player:GetAttribute("FreeRodSessionsLeft") or 0
-	rodValue.Text = (rod == "patis" and string.format("Patis · %d sesi", left) or (rod == "none" and "OFF" or rod)) .. " ›"
+	local rodNames = { none = "OFF", pinjaman = "Pinjaman", fiber = "Fiber", karbon = "Karbon", keramat = "Keramat" }
+	rodValue.Text = (rod == "patis" and string.format("Patis · %d sesi", left) or (rodNames[rod] or rod)) .. " ›"
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
 	local stock = bait == "cacing" and (player:GetAttribute("BaitCacing") or 0)
 		or (player:GetAttribute("BaitPelet") or 0)
@@ -140,7 +141,9 @@ rodButton.MouseButton1Click:Connect(function()
 	for id in string.gmatch(player:GetAttribute("OwnedRods") or "", "[^,]+") do
 		table.insert(owned, id)
 	end
-	local options = { "none" }
+	-- pinjaman ikut siklus: tanpa ini, OFF saat tidak punya joran/patis habis
+	-- jadi jalan buntu (warung tidak menjual joran pinjaman).
+	local options = { "none", "pinjaman" }
 	if (player:GetAttribute("FreeRodSessionsLeft") or 0) > 0 then
 		table.insert(options, "patis")
 	end
