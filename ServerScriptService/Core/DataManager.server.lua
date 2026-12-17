@@ -110,6 +110,7 @@ function DataManager.SyncClientData(player: Player)
 	player:SetAttribute("BaitCacing", data.Baits.cacing)
 	player:SetAttribute("BaitPelet", data.Baits.pelet)
 	player:SetAttribute("CornerSpotOwned", data.CornerSpotOwned)
+	player:SetAttribute("OwnedRods", table.concat(data.OwnedRods, ","))
 	player:SetAttribute("EssenOplosan", data.Essens.oplosan or 0)
 	player:SetAttribute("DailyWormReceived", data.DailyWormReceived or 0)
 end

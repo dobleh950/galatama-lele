@@ -97,6 +97,7 @@ local function rowButton(rowIndex: number): TextButton
 end
 local baitButton = rowButton(2)
 local essenButton = rowButton(3)
+local rodButton = rowButton(4)
 
 -- Di luar refreshHud: kalau di dalam, tiap refresh nambah koneksi baru
 -- dan toast-nya tampil berkali-kali.
@@ -111,7 +112,7 @@ local function refreshHud()
 	perakValue.Text = string.format("%.1f", coins / 10)
 	local rod = player:GetAttribute("EquippedRod") or "none"
 	local left = player:GetAttribute("FreeRodSessionsLeft") or 0
-	rodValue.Text = rod == "patis" and string.format("Patis · %d sesi", left) or rod
+	rodValue.Text = (rod == "patis" and string.format("Patis · %d sesi", left) or (rod == "none" and "OFF" or rod)) .. " ›"
 	local bait = player:GetAttribute("SelectedBait") or "cacing"
 	local stock = bait == "cacing" and (player:GetAttribute("BaitCacing") or 0)
 		or (player:GetAttribute("BaitPelet") or 0)
@@ -133,6 +134,26 @@ essenButton.MouseButton1Click:Connect(function()
 		player:SetAttribute("SelectedEssen", "oplosan")
 	end
 	refreshHud()
+end)
+rodButton.MouseButton1Click:Connect(function()
+	local owned = {}
+	for id in string.gmatch(player:GetAttribute("OwnedRods") or "", "[^,]+") do
+		table.insert(owned, id)
+	end
+	local options = { "none" }
+	if (player:GetAttribute("FreeRodSessionsLeft") or 0) > 0 then
+		table.insert(options, "patis")
+	end
+	for _, id in ipairs({ "fiber", "karbon", "keramat" }) do
+		if table.find(owned, id) then
+			table.insert(options, id)
+		end
+	end
+	local current = player:GetAttribute("EquippedRod") or "none"
+	local idx = table.find(options, current) or 1
+	local nextRod = options[idx % #options + 1]
+	local ok, msg = ShopAction:InvokeServer("equip_rod", nextRod)
+	showToast(msg)
 end)
 for _, attribute in ipairs({ "Coins", "EquippedRod", "FreeRodSessionsLeft", "BaitCacing", "BaitPelet", "EssenOplosan" }) do
 	player:GetAttributeChangedSignal(attribute):Connect(refreshHud)

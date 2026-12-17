@@ -65,7 +65,9 @@ handlers.buy_rod = function(player, data, itemId)
 end
 
 handlers.equip_rod = function(player, data, itemId)
-	if itemId == "pinjaman" then
+	if itemId == "none" then
+		data.EquippedRod = "none"
+	elseif itemId == "pinjaman" then
 		data.EquippedRod = "pinjaman"
 	elseif itemId == "patis" then
 		if data.FreeRodSessionsLeft <= 0 then
