@@ -148,6 +148,12 @@ Config.Social = {
 Config.Kasbon = { MaxDebt = 200, MaxWithdrawPerClick = 50, RepaymentRate = 0.5 }
 Config.Repair = { LakbanCost = 10, PatisBonusSessions = 5 }
 Config.Leaderboard = { Version = 2 } -- suffix v2: papan reset bersih dari data tes v1
+-- Kode promo: nilai unit x10 (1000 = 100 Perak); 1 klaim per pemain via DataStore.
+Config.RedeemCodes = {
+	MANCINGRILIS = 1000,
+	LELEBABON = 1500,
+	WARKOPSANTUY = 500,
+}
 Config.KuliSerok = { RewardPerTask = 5, CooldownSec = 45 } -- 45 detik/pemain: cegah spam 0.5 Perak
 
 return Config

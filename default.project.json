@@ -16,7 +16,8 @@
         "ShopAction": { "$className": "RemoteFunction" },
         "SessionUpdate": { "$className": "RemoteEvent" },
         "SocialAction": { "$className": "RemoteEvent" },
-        "SocialNotify": { "$className": "RemoteEvent" }
+        "SocialNotify": { "$className": "RemoteEvent" },
+        "RedeemCode": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {

@@ -20,6 +20,7 @@ local SessionUpdate = Remotes:WaitForChild("SessionUpdate", 10)
 local ShopAction = Remotes:WaitForChild("ShopAction", 10)
 local DigWorm = Remotes:WaitForChild("DigWorm", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
+local RedeemCode = Remotes:WaitForChild("RedeemCode", 10)
 
 local gui = UIComponents.CreateScreenGui("MainGui", player:WaitForChild("PlayerGui", 10))
 local Theme = UIComponents.Theme
@@ -247,6 +248,44 @@ local closeButton = UIComponents.CreateButton(warung, "✕", UDim2.fromScale(0.0
 	UDim2.fromScale(0.945, 0.075), "danger")
 closeButton.MouseButton1Click:Connect(function()
 	warung.Visible = false
+end)
+
+-- Tombol kecil KODE: kotak input + Klaim (validasi & klaim 1x di server)
+local codeButton = UIComponents.CreateButton(gui, "KODE",
+	UDim2.fromScale(0.11, 0.062), UDim2.fromScale(0.025, 0.055), "primary")
+local redeemBox = UIComponents.CreatePanel(gui, UDim2.fromScale(0.34, 0.24), UDim2.fromScale(0.5, 0.17), "REDEEM KODE")
+redeemBox.Visible = false
+local codeBox = Instance.new("TextBox")
+codeBox.Size = UDim2.fromScale(0.82, 0.24)
+codeBox.Position = UDim2.fromScale(0.09, 0.24)
+codeBox.BackgroundColor3 = Theme.PanelLight
+codeBox.TextColor3 = Theme.Text
+codeBox.PlaceholderText = "Masukkan kode"
+codeBox.ClearTextOnFocus = false
+codeBox.Font = Enum.Font.Gotham
+codeBox.TextSize = 18
+codeBox.Parent = redeemBox
+local claimButton = UIComponents.CreateButton(redeemBox, "Klaim",
+	UDim2.fromScale(0.44, 0.28), UDim2.fromScale(0.28, 0.62), "primary")
+claimButton.MouseButton1Click:Connect(function()
+	local code = codeBox.Text
+	if code == "" then
+		showToast("Masukkan kode dulu")
+		return
+	end
+	local ok, message = RedeemCode:InvokeServer(code)
+	showToast(message or (ok and "Berhasil" or "Gagal"))
+	if ok then
+		codeBox.Text = ""
+	end
+end)
+local codeClose = UIComponents.CreateButton(redeemBox, "✕",
+	UDim2.fromScale(0.09, 0.16), UDim2.fromScale(0.91, 0.08), "danger")
+codeClose.MouseButton1Click:Connect(function()
+	redeemBox.Visible = false
+end)
+codeButton.MouseButton1Click:Connect(function()
+	redeemBox.Visible = not redeemBox.Visible
 end)
 
 local tabPages: { [string]: Frame } = {}
