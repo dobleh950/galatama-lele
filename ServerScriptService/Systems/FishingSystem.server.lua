@@ -12,6 +12,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes", 10)
 local CastRod = Remotes:WaitForChild("CastRod", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
 local ReelResult = Remotes:WaitForChild("ReelResult", 10)
+local CastRejected = Remotes:WaitForChild("CastRejected", 10)
 
 while not _G.DataManager or not _G.SessionManager do
 	task.wait(0.1)
@@ -111,8 +112,9 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		return
 	end
 
-	local allowed, mode = SessionManager.CanPlayerFish(player)
+	local allowed, mode, reason = SessionManager.CanPlayerFish(player)
 	if not allowed or not mode then
+		CastRejected:FireClient(player, reason or "Belum bisa mancing")
 		return
 	end
 
@@ -124,17 +126,20 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		data.EquippedRod = "pinjaman"
 	end
 	if data.EquippedRod == "none" or data.EquippedLine == "none" then
+		CastRejected:FireClient(player, "Joran/senar belum kepasang, cek WARUNG")
 		return
 	end
 	if baitId ~= "cacing" and baitId ~= "pelet" then
 		return
 	end
 	if (data.Baits[baitId] or 0) < 1 then
+		CastRejected:FireClient(player, "Umpan habis, beli/nyangkul dulu")
 		return
 	end
 
 	local useEssen = essenId ~= nil and essenId ~= "" and essenId ~= "none"
 	if useEssen and (data.Essens[essenId] or 0) < 1 then
+		CastRejected:FireClient(player, "Essen habis")
 		return
 	end
 
