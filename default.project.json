@@ -13,7 +13,9 @@
         "CastRejected": { "$className": "RemoteEvent" },
         "DigWorm": { "$className": "RemoteEvent" },
         "ShopAction": { "$className": "RemoteFunction" },
-        "SessionUpdate": { "$className": "RemoteEvent" }
+        "SessionUpdate": { "$className": "RemoteEvent" },
+        "SocialAction": { "$className": "RemoteEvent" },
+        "SocialNotify": { "$className": "RemoteEvent" }
       }
     },
     "ServerScriptService": {

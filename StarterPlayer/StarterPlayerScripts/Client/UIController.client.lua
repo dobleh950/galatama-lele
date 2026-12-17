@@ -363,3 +363,211 @@ HookFish.OnClientEvent:Connect(function(fishWeight, _difficulty, isIkanPita)
 		showToast("Nyangkut sampah...")
 	end
 end)
+
+-- ===== Fitur sosial lapak: kasih/minta cacing & pinjam joran =====
+-- Tanpa tombol permanen: semua elemen default Visible=false.
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local SocialAction = Remotes:WaitForChild("SocialAction", 10)
+local SocialNotify = Remotes:WaitForChild("SocialNotify", 10)
+
+local function clampSocialText(instance: Instance)
+	for _, descendant in ipairs(instance:GetDescendants()) do
+		if descendant:IsA("TextLabel") or descendant:IsA("TextButton") then
+			local constraint = descendant:FindFirstChildOfClass("UITextSizeConstraint")
+			if not constraint then
+				constraint = Instance.new("UITextSizeConstraint")
+				constraint.Parent = descendant
+			end
+			constraint.MinTextSize = 9
+			constraint.MaxTextSize = 14
+		end
+	end
+end
+
+-- Menu aksi cepat tengah bawah
+local socialMenu = UIComponents.CreatePanel(gui, UDim2.fromScale(0.34, 0.16), UDim2.fromScale(0.5, 0.78))
+socialMenu.Visible = false
+local socialTarget: Player? = nil
+local socialTitle = UIComponents.CreateLabel(socialMenu, "Lapak", UDim2.fromScale(0.8, 0.2),
+	UDim2.fromScale(0.45, 0.14), 14, Theme.GoldSoft)
+local giveButton = UIComponents.CreateButton(socialMenu, "Kasih 2 Cacing",
+	UDim2.fromScale(0.31, 0.34), UDim2.fromScale(0.175, 0.62))
+local askButton = UIComponents.CreateButton(socialMenu, "Minta 2 Cacing",
+	UDim2.fromScale(0.31, 0.34), UDim2.fromScale(0.5, 0.62))
+local rodButton = UIComponents.CreateButton(socialMenu, "Pinjam Joran",
+	UDim2.fromScale(0.31, 0.34), UDim2.fromScale(0.825, 0.62), "primary")
+local socialClose = UIComponents.CreateButton(socialMenu, "X",
+	UDim2.fromScale(0.09, 0.24), UDim2.fromScale(0.945, 0.16), "danger")
+
+local function closeSocialMenu()
+	socialMenu.Visible = false
+	socialTarget = nil
+end
+socialClose.MouseButton1Click:Connect(closeSocialMenu)
+giveButton.MouseButton1Click:Connect(function()
+	if socialTarget then
+		SocialAction:FireServer("GiveWorm", socialTarget.UserId, Config.Social.WormTransferDefaultAmount)
+	end
+	closeSocialMenu()
+end)
+askButton.MouseButton1Click:Connect(function()
+	if socialTarget then
+		SocialAction:FireServer("AskWorm", socialTarget.UserId, Config.Social.WormTransferDefaultAmount)
+	end
+	closeSocialMenu()
+end)
+rodButton.MouseButton1Click:Connect(function()
+	if socialTarget then
+		SocialAction:FireServer("RequestRod", socialTarget.UserId)
+	end
+	closeSocialMenu()
+end)
+
+-- Popup konfirmasi tengah-atas bawah HUD
+local socialPopup = UIComponents.CreatePanel(gui, UDim2.fromScale(0.38, 0.11), UDim2.fromScale(0.5, 0.20))
+socialPopup.Visible = false
+local popupText = UIComponents.CreateLabel(socialPopup, "", UDim2.fromScale(0.94, 0.42),
+	UDim2.fromScale(0.5, 0.28), 14, Theme.Text)
+local acceptButton = UIComponents.CreateButton(socialPopup, "Terima",
+	UDim2.fromScale(0.42, 0.38), UDim2.fromScale(0.26, 0.74), "primary")
+local declineButton = UIComponents.CreateButton(socialPopup, "Tolak",
+	UDim2.fromScale(0.42, 0.38), UDim2.fromScale(0.74, 0.74), "danger")
+local popupRequestId: number? = nil
+local popupToken = 0
+
+acceptButton.MouseButton1Click:Connect(function()
+	if popupRequestId then
+		SocialAction:FireServer("Accept", popupRequestId)
+	end
+	socialPopup.Visible = false
+	popupRequestId = nil
+end)
+declineButton.MouseButton1Click:Connect(function()
+	if popupRequestId then
+		SocialAction:FireServer("Decline", popupRequestId)
+	end
+	socialPopup.Visible = false
+	popupRequestId = nil
+end)
+
+-- Badge pinjaman aktif (hanya tampil saat meminjam/meminjamkan)
+local loanBadge = UIComponents.CreatePanel(gui, UDim2.fromScale(0.30, 0.055), UDim2.fromScale(0.5, 0.13))
+loanBadge.Visible = false
+local badgeText = UIComponents.CreateLabel(loanBadge, "", UDim2.fromScale(0.68, 0.8),
+	UDim2.fromScale(0.36, 0.5), 14, Theme.Text)
+local badgeButton = UIComponents.CreateButton(loanBadge, "Balikin",
+	UDim2.fromScale(0.28, 0.72), UDim2.fromScale(0.85, 0.5), "primary")
+local badgeMode: string? = nil
+local badgeOtherName = ""
+local badgeRodName = ""
+local badgeExpiresAt = 0
+
+badgeButton.MouseButton1Click:Connect(function()
+	if badgeMode == "borrowed" then
+		SocialAction:FireServer("ReturnRod")
+	elseif badgeMode == "lent" then
+		SocialAction:FireServer("RecallRod")
+	end
+end)
+
+task.spawn(function()
+	while true do
+		task.wait(1)
+		if badgeMode then
+			local left = math.max(0, badgeExpiresAt - os.time())
+			local clock = string.format("%02d:%02d", math.floor(left / 60), left % 60)
+			if badgeMode == "borrowed" then
+				badgeText.Text = string.format("Pinjam %s: %s", badgeRodName, clock)
+				badgeButton.Text = "Balikin"
+			else
+				badgeText.Text = string.format("Dipinjam %s: %s", badgeOtherName, clock)
+				badgeButton.Text = "Tarik"
+			end
+			loanBadge.Visible = left > 0
+		else
+			loanBadge.Visible = false
+		end
+	end
+end)
+
+-- Toast sosial 1 baris, 3 detik (terpisah dari toast utama)
+local socialToast = UIComponents.CreateTag(gui, "", UDim2.fromScale(0.5, 0.27))
+socialToast.Size = UDim2.fromScale(0.36, 0.04)
+socialToast.Visible = false
+local socialToastLabel = socialToast:WaitForChild("Text", 5)
+local socialToastToken = 0
+local function showSocialToast(message: string)
+	socialToastToken += 1
+	local token = socialToastToken
+	socialToastLabel.Text = message
+	socialToast.Visible = true
+	task.delay(3, function()
+		if socialToastToken == token then
+			socialToast.Visible = false
+		end
+	end)
+end
+
+clampSocialText(socialMenu)
+clampSocialText(socialPopup)
+clampSocialText(loanBadge)
+clampSocialText(socialToast)
+
+SocialNotify.OnClientEvent:Connect(function(payload)
+	if type(payload) ~= "table" then
+		return
+	end
+	if payload.kind == "popup" then
+		popupRequestId = payload.requestId
+		popupText.Text = payload.text or "Permintaan masuk"
+		socialPopup.Visible = true
+		popupToken += 1
+		local token = popupToken
+		task.delay(payload.timeoutSec or Config.Social.RequestTimeoutSec, function()
+			if popupToken == token then
+				socialPopup.Visible = false
+				popupRequestId = nil
+			end
+		end)
+	elseif payload.kind == "badge" then
+		if payload.mode == "borrowed" or payload.mode == "lent" then
+			badgeMode = payload.mode
+			badgeOtherName = payload.otherName or "?"
+			badgeRodName = payload.rodName or "Joran"
+			badgeExpiresAt = payload.expiresAt or 0
+			loanBadge.Visible = true
+		else
+			badgeMode = nil
+			loanBadge.Visible = false
+		end
+	elseif payload.kind == "toast" then
+		showSocialToast(payload.message or "")
+	end
+end)
+
+-- Prompt pemain lain -> menu aksi; prompt sendiri disembunyikan.
+local function hideOwnPrompt(character: Model)
+	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local prompt = root and root:WaitForChild("SocialPrompt", 10)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = false
+	end
+end
+player.CharacterAdded:Connect(hideOwnPrompt)
+if player.Character then
+	task.spawn(hideOwnPrompt, player.Character)
+end
+
+ProximityPromptService.PromptTriggered:Connect(function(prompt, triggerPlayer)
+	if triggerPlayer ~= player or prompt.Name ~= "SocialPrompt" then
+		return
+	end
+	local character = prompt.Parent and prompt.Parent.Parent
+	local target = character and Players:GetPlayerFromCharacter(character)
+	if not target or target == player then
+		return
+	end
+	socialTarget = target
+	socialTitle.Text = "Lapak " .. target.Name
+	socialMenu.Visible = true
+end)

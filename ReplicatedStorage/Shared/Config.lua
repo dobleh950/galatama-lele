@@ -122,4 +122,18 @@ Config.DevProducts = {
 	{ ProductId = 3746891910, Coins = 8000 }, -- 800 Perak
 }
 
+-- Fitur sosial lapak: kasih/minta cacing & pinjam joran (session-only).
+Config.Social = {
+	WormTransferDefaultAmount = 2,
+	WormTransferMaxAmount = 3,
+	MaxDailyWormReceived = 10, -- anti akun tuyul, reset harian UTC
+	RodLoanDurationSec = 900, -- 15 menit
+	RequestTimeoutSec = 15,
+	MaxInteractionDistance = 15,
+	WormCooldownSec = 10,
+	RodLoanCooldownSec = 30,
+	LockOwnerRodWhileLent = true,
+	NonLoanableRods = {}, -- isi rodId yang tidak boleh dipinjamkan
+}
+
 return Config
