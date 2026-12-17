@@ -80,6 +80,9 @@ handlers.equip_rod = function(player, data, itemId)
 		return false, "Joran itu belum dimiliki"
 	end
 	DataManager.SyncClientData(player)
+	if itemId == "none" then
+		return true, "Joran dilepas (OFF)"
+	end
 	local rod = Config.Rods[itemId]
 	return true, "Memakai " .. (rod and rod.Name or itemId)
 end
