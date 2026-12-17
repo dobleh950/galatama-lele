@@ -134,9 +134,24 @@ RunService.RenderStepped:Connect(function()
 		end
 		local handPos = hand.Position
 		local tip = handPos + root.CFrame.LookVector * 6 + Vector3.new(0, 4.5, 0)
-		rodPart.Size = Vector3.new(0.12, 0.12, (tip - handPos).Magnitude)
-		rodPart.CFrame = CFrame.lookAt((handPos + tip) / 2, tip)
-		rodPart.Transparency = 0
+		local rodId = player:GetAttribute("EquippedRod") or "none"
+		local styles = {
+			patis = { Color3.fromRGB(150, 115, 70), Enum.Material.Wood, 0.1 },
+			pinjaman = { Color3.fromRGB(120, 90, 55), Enum.Material.Wood, 0.1 },
+			fiber = { Color3.fromRGB(45, 110, 190), Enum.Material.SmoothPlastic, 0.13 },
+			karbon = { Color3.fromRGB(25, 25, 30), Enum.Material.Metal, 0.11 },
+			keramat = { Color3.fromRGB(255, 190, 60), Enum.Material.Neon, 0.13 },
+		}
+		local style = styles[rodId]
+		if style then
+			rodPart.Color = style[1]
+			rodPart.Material = style[2]
+			rodPart.Size = Vector3.new(style[3], style[3], (tip - handPos).Magnitude)
+			rodPart.CFrame = CFrame.lookAt((handPos + tip) / 2, tip)
+			rodPart.Transparency = 0
+		else
+			rodPart.Transparency = 1
+		end
 		if bobber and linePart then
 			local to = bobber.Position
 			linePart.Size = Vector3.new(0.05, 0.05, (to - tip).Magnitude)
