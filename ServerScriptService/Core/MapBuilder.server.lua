@@ -442,6 +442,13 @@ local function loadModel(id)
 	return model
 end
 
+section("Lele", function()
+	local assets = ReplicatedStorage:FindFirstChild("Assets") or folder(ReplicatedStorage, "Assets")
+	local createLeleModel = require(script.Parent.LeleModel)
+	local fish = createLeleModel()
+	fish.Parent = assets
+end)
+
 task.spawn(function()
 	section("Kursi", function()
 		local template = loadModel(Config.AssetIds.Chair)
@@ -463,10 +470,5 @@ task.spawn(function()
 			seat.Transparency = 1
 		end
 		template:Destroy()
-	end)
-	section("Lele", function()
-		local assets = ReplicatedStorage:FindFirstChild("Assets") or folder(ReplicatedStorage, "Assets")
-		local fish = loadModel(Config.AssetIds.Catfish)
-		if fish then fish.Name, fish.Parent = "CatfishModel", assets end
 	end)
 end)

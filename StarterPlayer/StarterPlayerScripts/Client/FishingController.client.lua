@@ -30,6 +30,7 @@ local toast = UIComponents.CreateLabel(gui, "", UDim2.fromScale(0.6, 0.05), UDim
 toast.Visible = false
 
 local bobber: Part? = nil
+local hookedFish: Model? = nil
 local linePart: Part? = nil
 local rodPart: Part? = nil
 local castActive = false
@@ -58,6 +59,10 @@ local function hideToast()
 end
 
 local function clearVisual()
+	if hookedFish then
+		hookedFish:Destroy()
+		hookedFish = nil
+	end
 	if bobber then
 		bobber:Destroy()
 		bobber = nil
@@ -282,7 +287,9 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	task.spawn(function()
 		while reeling and bobber do
 			bobber.Color = Color3.fromRGB(255, 60, 50)
-			bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
+			if not hookedFish then
+				bobber.Position += Vector3.new(math.random(-3, 3) / 10, 0.15, math.random(-3, 3) / 10)
+			end
 			task.wait(0.12)
 			if bobber then
 				bobber.Color = Color3.fromRGB(80, 255, 120)
@@ -291,6 +298,16 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 		end
 	end)
 
+	local bitePos = bobber and bobber.Position
+	if bitePos and not isIkanPita then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local template = assets and assets:FindFirstChild("Lele")
+		if template and template:IsA("Model") then
+			hookedFish = template:Clone()
+			hookedFish:PivotTo(CFrame.new(bitePos))
+			hookedFish.Parent = Workspace
+		end
+	end
 	local tension = 0.35
 	local progress = 0
 	local redTime = 0
@@ -308,6 +325,19 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 			progress += dt * 0.05
 		end
 		tension = math.clamp(tension, 0, 1)
+		if hookedFish and bobber and bitePos then
+			local character = player.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if root then
+				local delta = (root.Position - bitePos) * Vector3.new(1, 0, 1)
+				local direction = delta.Magnitude > 0.01 and delta.Unit or Vector3.new(0, 0, -1)
+				local lift = math.max(0, progress - 0.75) * 6
+				local hook = bitePos + direction * math.max(0, delta.Magnitude - 3) * progress + Vector3.new(0, lift, 0)
+				bobber.Position = hook
+				local wiggle = math.sin((os.clock() - started)*10) * 0.16
+				hookedFish:PivotTo(CFrame.lookAt(hook, hook + direction) * CFrame.Angles(0, wiggle, 0) * CFrame.new(0, -0.12, 1.7))
+			end
+		end
 		tensionBar.SetValue(tension)
 
 		if tension >= 0.98 then
