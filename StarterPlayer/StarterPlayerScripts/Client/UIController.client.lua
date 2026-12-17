@@ -205,8 +205,7 @@ task.spawn(function()
 end)
 
 -- Warung Empang (modal tab), lebih ramping dari v1
-local warungButton = UIComponents.CreateButton(gui, "WARUNG",
-	UDim2.fromScale(0.115, 0.055), UDim2.fromScale(0.928, 0.755))
+local warungButton = UIComponents.CreateButton(gui, "WARUNG", UDim2.fromScale(0.11, 0.055), UDim2.fromScale(0.93, 0.06))
 local warung = UIComponents.CreatePanel(gui, UDim2.fromScale(0.56, 0.64), UDim2.fromScale(0.5, 0.5), "WARUNG EMPANG")
 warung.Visible = false
 warungButton.MouseButton1Click:Connect(function()
