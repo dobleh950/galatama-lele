@@ -13,14 +13,14 @@ local grass, beton, tanah = rgb(118, 167, 76), rgb(191, 186, 167), rgb(104, 69, 
 local kayu, jati, bambu = rgb(165, 107, 60), rgb(96, 61, 39), rgb(201, 168, 93)
 local hijau, krem, emas = rgb(22, 78, 66), rgb(255, 247, 222), rgb(255, 187, 44)
 local putih, seng, bata = rgb(247, 246, 232), rgb(94, 144, 140), rgb(186, 69, 42)
-local GAL = { name = "PondGalatama", xSize = 92, zSize = 42, z = 0 }
-local DAY = { name = "PondHarian", xSize = 64, zSize = 28, z = 90 }
+local GAL = { name = "PondGalatama", xSize = 116, zSize = 54, z = 0 }
+local DAY = { name = "PondHarian", xSize = 84, zSize = 38, z = 95 }
 local DECK, AIR = 0.55, 0.16
-local WEST, EAST, NORTH, SOUTH = -58, 58, -51, 114
+local WEST, EAST, NORTH, SOUTH = -68, 68, -57, 124
 local rows = {
-	{ first = 1, z = -26, xs = { -38.5, -27.5, -16.5, -5.5, 5.5, 16.5, 27.5, 38.5 }, name = "KanopiUtara" },
+	{ first = 1, z = -32, xs = { -38.5, -27.5, -16.5, -5.5, 5.5, 16.5, 27.5, 38.5 }, name = "KanopiUtara" },
 	-- Koridor selebar 8 stud antara L12 dan L13, hingga pagar Harian.
-	{ first = 9, z = 26, xs = { -37, -26, -15, -4, 15, 26, 37 }, name = "KanopiSelatan" },
+	{ first = 9, z = 32, xs = { -37, -26, -15, -4, 15, 26, 37 }, name = "KanopiSelatan" },
 }
 
 local function folder(parent, name)
@@ -83,7 +83,7 @@ local decor = folder(Workspace, "EmpangDecor")
 local lapaks = folder(Workspace, "Lapaks")
 local spawnPoint = Instance.new("SpawnLocation")
 spawnPoint.Name = "SpawnLocation"
-spawnPoint.Size, spawnPoint.CFrame = V(6, 0.32, 6), CF(-52, 0.4, 43) * CFrame.Angles(0, -math.pi/2, 0)
+spawnPoint.Size, spawnPoint.CFrame = V(6, 0.32, 6), CF(-63, 0.4, 43) * CFrame.Angles(0, -math.pi/2, 0)
 spawnPoint.Color, spawnPoint.Material = beton, M.Concrete
 spawnPoint.Anchored, spawnPoint.Neutral, spawnPoint.Enabled = true, true, true
 spawnPoint.Duration = 0
@@ -180,7 +180,7 @@ for _, row in ipairs(rows) do
 end
 -- Pergeseran titik cukup mengubah CFrame Spot_N; gundukan dan cangkul ikut lewat weld.
 local function garden()
-	local width, z = GAL.xSize, -40
+	local width, z = GAL.xSize, -46
 	local soil = part(decor, "KebunCacing", V(width, 0.24, 14), CF(0, 0.12, z), rgb(70, 45, 32), M.Mud, true)
 	for _, side in ipairs({ -1, 1 }) do
 		part(soil, "Bingkai", V(width, 0.55, 0.35), CF(0, 0.275, z+side*6.825), jati, M.Wood, true)
@@ -210,15 +210,15 @@ local function garden()
 end
 
 local function paths()
-	part(decor, "Plaza", V(96, 0.24, 35), CF(0, 0.12, 47.5), rgb(210, 183, 139), M.Pavement, true)
-	part(decor, "JalanMasuk", V(8, 0.36, 53), CF(5.5, 0.18, 48.5), krem, M.Concrete, true)
+	part(decor, "Plaza", V(116, 0.24, 29), CF(0, 0.12, 50.5), rgb(210, 183, 139), M.Pavement, true)
+	part(decor, "JalanMasuk", V(8, 0.36, 47), CF(5.5, 0.18, 51.5), krem, M.Concrete, true)
 	for _, s in ipairs({ -1, 1 }) do
-		part(decor, "Setapak", V(6, 0.21, 65), CF(s*50, 0.105, 1.5), beton, M.Ground, true)
-		part(decor, "SetapakHarian", V(6, 0.21, 44), CF(s*36, 0.105, DAY.z), beton, M.Ground, true)
+		part(decor, "Setapak", V(6, 0.21, 75), CF(s*62, 0.105, 1.5), beton, M.Ground, true)
+		part(decor, "SetapakHarian", V(6, 0.21, 54), CF(s*46, 0.105, DAY.z), beton, M.Ground, true)
 	end
-	part(decor, "JalurUtara", V(94, 0.2, 3), CF(0, 0.1, -31.5), beton, M.Ground, true)
-	part(decor, "JalurSelatan", V(66, 0.2, 6), CF(0, 0.1, 108), beton, M.Ground, true)
-	part(decor, "JalurBarat", V(10, 0.24, 10), CF(-53, 0.12, 43), beton, M.Ground, true)
+	part(decor, "JalurUtara", V(118, 0.2, 3), CF(0, 0.1, -37.5), beton, M.Ground, true)
+	part(decor, "JalurSelatan", V(86, 0.2, 6), CF(0, 0.1, 118), beton, M.Ground, true)
+	part(decor, "JalurBarat", V(10, 0.24, 10), CF(-63, 0.12, 43), beton, M.Ground, true)
 end
 
 local function roof(parent, name, width, depth, cf, color)
@@ -264,7 +264,7 @@ end
 
 local function benches()
 	local group = folder(decor, "BangkuHarian")
-	for _, z in ipairs({ 72, 108 }) do
+	for _, z in ipairs({ 72, 118 }) do
 		for _, x in ipairs({ -25, -13, -2, 14, 25 }) do
 			local base = CF(x, 0, z) * CFrame.Angles(0, z < DAY.z and math.pi or 0, 0)
 			-- Satu papan menerus, tiga dudukan tanpa nomor atau atribut undian.
@@ -287,7 +287,7 @@ end
 local function fences()
 	local fence = folder(decor, "PagarBambu")
 	local function run(x1, z1, x2, z2, height)
-		height = height or 6
+		height = height or 4
 		local length = math.abs(x2-x1)+math.abs(z2-z1)
 		local cf = CF((x1+x2)/2, 0, (z1+z2)/2) * CFrame.Angles(0, x1==x2 and math.pi/2 or 0, 0)
 		for i = 1, height*2 do
@@ -295,18 +295,23 @@ local function fences()
 			local rail = part(fence, "Bambu", V(length, 0.48, 0.48), cf * CF(0, h, 0), bambu, M.Wood, true)
 			rail.Shape = Enum.PartType.Cylinder
 		end
-		local count = math.ceil(length/6)
+		local count = math.ceil(length/4)
 		for i = 0, count do
 			cyl(fence, "Patok", height+0.3, 0.72, cf * CF(length*(i/count-0.5), (height+0.3)/2, 0), kayu, M.Wood, true)
 		end
 	end
 	run(WEST, NORTH, EAST, NORTH)
-	run(WEST, SOUTH, EAST, SOUTH)
-	run(EAST, NORTH, EAST, SOUTH)
+	local edge = DAY.xSize/2 + 12
+	run(-edge, SOUTH, edge, SOUTH)
+	run(EAST, NORTH, EAST, 65)
 	run(WEST, NORTH, WEST, 38)
-	run(WEST, 48, WEST, SOUTH)
-	run(WEST, 65, 0.5, 65, 3)
-	run(10.5, 65, EAST, 65, 3)
+	run(WEST, 48, WEST, 65)
+	for _, side in ipairs({ -1, 1 }) do
+		run(side*edge, 65, side*edge, SOUTH)
+		run(side*edge, 65, side*EAST, 65)
+	end
+	run(-edge, 65, 0.5, 65, 3)
+	run(10.5, 65, edge, 65, 3)
 	for _, z in ipairs({ 38, 48 }) do
 		part(fence, "TiangGerbang", V(0.65, 8.5, 0.65), CF(WEST, 4.25, z), jati, M.Wood, true)
 	end
@@ -314,7 +319,7 @@ local function fences()
 	part(fence, "AtapGerbang", V(3, 0.35, 15), CF(WEST, 8.925, 43), seng, M.Metal)
 end
 
--- Fasad warung dan klasemen menghadap utara, 25.5 stud dari belakang kanopi.
+-- Fasad warung dan klasemen menghadap utara, 19.5 stud dari belakang kanopi.
 local function warung()
 	local shop = folder(decor, "WarungEmpang")
 	local at = CF(-19, 0, 56)
@@ -365,7 +370,7 @@ local function standings()
 end
 
 local function serok()
-	local pos = CF(35.5, 0, 79)
+	local pos = CF(45.5, 0, 79)
 	local spot = part(Workspace, "KuliSerokSpot", V(4.8, 0.4, 4), pos * CF(0, 0.2, 0), kayu, M.WoodPlanks, true)
 	local blue = rgb(46, 122, 173)
 	cyl(spot, "Ember", 1.52, 1.65, pos * CF(1.35, 1.16, -0.5), blue, M.Plastic)
@@ -379,11 +384,16 @@ local function serok()
 		part(spot, "Rangka", V(0.1, 1.8, 0.12), net * CF(s, 0, 0), blue, M.Plastic)
 	end
 	part(spot, "Jaring", V(2, 1.7, 0.05), net, putih, M.Fabric).Transparency = 0.5
-	for i = 1, 5 do
-		part(spot, "Daun", V(0.7, 0.08, 0.34), CF(31-i*0.55, AIR+0.05, DAY.z-11+(i%2)*0.75), i%2==0 and emas or kayu, M.Grass).Shape = Enum.PartType.Ball
-	end
 	part(spot, "Patok", V(0.26, 3.5, 0.26), pos * CF(0, 1.75, -1.85), jati, M.Wood)
 	sign(spot, "Nama", 5, 1.12, pos * CF(0, 3.5, -1.85), "KULI SEROK", hijau, putih, true)
+end
+
+local function tree(x, z, height)
+	local crown = CF(x, height, z)
+	cyl(decor, "Kelapa", height, 1.8, CF(x, height/2, z), jati, M.Wood, true)
+	-- Kedua lapisan tajuk membungkus ujung batang.
+	part(decor, "Pelepah", V(8, 4, 9), crown * CF(0, -1.5, 0), rgb(53, 108, 48), M.Grass)
+	part(decor, "Pelepah", V(7, 5, 6), crown * CF(0, 2, 0), rgb(81, 136, 55), M.Grass)
 end
 
 local function ambience()
@@ -397,12 +407,11 @@ local function ambience()
 		part(decor, "PelampungAerator", V(0.4, 0.36, 2), CF(s*0.8, AIR+0.1, 0), emas, M.Plastic)
 	end
 	part(decor, "Aerator", V(1.7, 0.38, 0.7), CF(0, AIR+0.39, 0), hijau, M.Metal)
-	for _, p in ipairs({ {-54,-40,10}, {-55,9,12}, {54,-32,11}, {55,23,10},
-		{-46,78,12}, {46,81,11}, {-44,105,10}, {45,104,12} }) do
-		local top = CF(p[1], p[3], p[2])
-		cyl(decor, "Kelapa", p[3], 1.65, top * CF(0, -p[3]/2, 0), jati, M.Wood, true)
-		part(decor, "Pelepah", V(10, 5, 9), top * CF(0, -0.5, 0), rgb(53, 108, 48), M.Grass)
-		part(decor, "Pelepah", V(7, 4, 7), top * CF(0, 3, 0), rgb(81, 136, 55), M.Grass)
+	for _, side in ipairs({ -1, 1 }) do
+		tree(side*63, -47, 11)
+		tree(side*64, 57, 12)
+		tree(side*51, 88, 10)
+		tree(side*51, 112, 12)
 	end
 end
 
