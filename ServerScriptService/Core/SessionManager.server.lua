@@ -106,7 +106,7 @@ function SessionManager.RegisterGalatama(player: Player): (boolean, string)
 	if participantCount() >= 15 then
 		return false, "Semua lapak penuh"
 	end
-	if not DataManager.DeductCoins(player, Config.Tickets.Galatama) then
+	if not DataManager.Pay(player, Config.Tickets.Galatama, true) then
 		return false, "Perak tidak cukup untuk tiket Galatama"
 	end
 	participants[player] = {
@@ -156,7 +156,7 @@ function SessionManager.BuyHarianTicket(player: Player): (boolean, string)
 	if harianTicket[player] then
 		return false, "Tiket harian sudah aktif"
 	end
-	if not DataManager.DeductCoins(player, Config.Tickets.MancingHarian) then
+	if not DataManager.Pay(player, Config.Tickets.MancingHarian, true) then
 		return false, "Perak tidak cukup untuk tiket harian"
 	end
 	harianTicket[player] = true
@@ -344,14 +344,14 @@ local function finishResults()
 		end
 		-- Hadiah dibagi Juara Induk & Prestasi; satu pemenang yang sama dapat penuh.
 		if indukWinner and indukWinner == prestasiWinner then
-			DataManager.AddCoins(indukWinner, totalPrize)
+			DataManager.AddPrizeCoins(indukWinner, totalPrize)
 		else
 			local half = math.floor(totalPrize / 2)
 			if indukWinner then
-				DataManager.AddCoins(indukWinner, totalPrize - half)
+				DataManager.AddPrizeCoins(indukWinner, totalPrize - half)
 			end
 			if prestasiWinner then
-				DataManager.AddCoins(prestasiWinner, half)
+				DataManager.AddPrizeCoins(prestasiWinner, half)
 			end
 		end
 	end

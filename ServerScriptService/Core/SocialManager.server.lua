@@ -178,6 +178,9 @@ local function validateWormTransfer(from: Player, to: Player, amount: number): (
 	if not fromData or not toData then
 		return false, "Data belum selesai dimuat"
 	end
+	if (fromData.KasbonDebt or 0) > 0 or (fromData.KasbonCredit or 0) > 0 then
+		return false, "Lunasi kasbon dulu sebelum kasih cacing."
+	end
 	if (fromData.Baits.cacing or 0) < amount then
 		return false, "Cacing pengirim tidak cukup"
 	end

@@ -38,6 +38,8 @@ local function defaultData()
 		DailyWormReceived = 0, -- cacing diterima hari ini (anti tuyul)
 		LastWormResetDate = "", -- os.date("!%Y-%m-%d") UTC
 		ProcessedPurchases = {},
+		KasbonDebt = 0,
+		KasbonCredit = 0,
 		OwnerGrant200 = false, -- PurchaseId -> true, anti-duplikat ProcessReceipt
 	}
 end
@@ -59,6 +61,12 @@ local function mergeDefaults(data: table): table
 	end
 	if type(data.LastWormResetDate) ~= "string" then
 		data.LastWormResetDate = ""
+	end
+	if type(data.KasbonDebt) ~= "number" then
+		data.KasbonDebt = 0
+	end
+	if type(data.KasbonCredit) ~= "number" then
+		data.KasbonCredit = 0
 	end
 	return data
 end
@@ -113,6 +121,8 @@ function DataManager.SyncClientData(player: Player)
 	player:SetAttribute("OwnedRods", table.concat(data.OwnedRods, ","))
 	player:SetAttribute("EssenOplosan", data.Essens.oplosan or 0)
 	player:SetAttribute("DailyWormReceived", data.DailyWormReceived or 0)
+	player:SetAttribute("KasbonDebt", data.KasbonDebt or 0)
+	player:SetAttribute("KasbonCredit", data.KasbonCredit or 0)
 end
 
 function DataManager.AddCoins(player: Player, amountUnit: number): boolean
@@ -133,6 +143,39 @@ function DataManager.DeductCoins(player: Player, amountUnit: number): boolean
 		return false
 	end
 	data.Coins -= amount
+	updateLeaderstats(player)
+	DataManager.SyncClientData(player)
+	return true
+end
+
+-- Bayar: KasbonCredit diprioritaskan HANYA jika allowKasbon (kebutuhan dasar).
+function DataManager.Pay(player: Player, amountUnit: number, allowKasbon: boolean): boolean
+	local data = playerData[player]
+	local amount = math.floor(amountUnit)
+	if not data or amount < 0 then
+		return false
+	end
+	local credit = allowKasbon and math.min(data.KasbonCredit or 0, amount) or 0
+	if data.Coins < amount - credit then
+		return false
+	end
+	data.KasbonCredit = (data.KasbonCredit or 0) - credit
+	data.Coins -= amount - credit
+	updateLeaderstats(player)
+	DataManager.SyncClientData(player)
+	return true
+end
+
+-- Hadiah lomba: cicilan kasbon 50% dulu, sisanya ke Perak biasa.
+function DataManager.AddPrizeCoins(player: Player, amountUnit: number): boolean
+	local data = playerData[player]
+	if not data then
+		return false
+	end
+	local amount = math.floor(amountUnit)
+	local repay = math.min(math.floor(amount * Config.Kasbon.RepaymentRate), data.KasbonDebt or 0)
+	data.KasbonDebt = (data.KasbonDebt or 0) - repay
+	data.Coins += amount - repay
 	updateLeaderstats(player)
 	DataManager.SyncClientData(player)
 	return true
