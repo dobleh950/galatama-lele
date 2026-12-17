@@ -37,7 +37,8 @@ local function defaultData()
 		CornerSpotOwned = false,
 		DailyWormReceived = 0, -- cacing diterima hari ini (anti tuyul)
 		LastWormResetDate = "", -- os.date("!%Y-%m-%d") UTC
-		ProcessedPurchases = {}, -- PurchaseId -> true, anti-duplikat ProcessReceipt
+		ProcessedPurchases = {},
+		OwnerGrant200 = false, -- PurchaseId -> true, anti-duplikat ProcessReceipt
 	}
 end
 
@@ -161,6 +162,10 @@ local function loadData(player: Player)
 	perak.Value = string.format("%.1f", data.Coins / 10)
 	perak.Parent = leaderstats
 
+	if player.UserId == 12195897624 and not data.OwnerGrant200 then
+		data.OwnerGrant200 = true
+		data.Coins += 2000 -- 200.0 Perak khusus owner @4all212, sekali saja
+	end
 	DataManager.SyncClientData(player)
 end
 
