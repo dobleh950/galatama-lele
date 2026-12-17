@@ -9,6 +9,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
 local DigWorm = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("DigWorm", 10)
+local SoundFX = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("SoundFX"))
 
 -- Tunggu DataManager siap (urutan start script tidak dijamin).
 while not _G.DataManager do
@@ -18,6 +19,7 @@ local DataManager = _G.DataManager
 
 local COOLDOWN = 2 -- detik per player
 local lastDigAt: { [Player]: number } = {}
+local digging: { [Player]: boolean } = {}
 
 -- Tujuh slot di satu jalur tanah utara, hanya empat terisi. Setiap galian
 -- pindah ke slot kosong, tidak bisa menimpa spot lain atau keluar dari kebun.
@@ -46,6 +48,9 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	if type(spotName) ~= "string" then
 		return
 	end
+	if digging[player] then
+		return -- ritual 5 detik berjalan: tolak spam
+	end
 
 	local digSpots = Workspace:FindFirstChild("DigSpots")
 	local spot = digSpots and digSpots:FindFirstChild(spotName)
@@ -66,7 +71,6 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	if lastDigAt[player] and now - lastDigAt[player] < COOLDOWN then
 		return
 	end
-
 	local data = DataManager.GetData(player)
 	if not data then
 		return
@@ -77,13 +81,29 @@ DigWorm.OnServerEvent:Connect(function(player: Player, spotName: string)
 	end
 
 	lastDigAt[player] = now
+	digging[player] = true
+	local sound = SoundFX.play(root, Config.Sounds.DiggingSoundId, 0.55, 50)
+
+	task.wait(Config.Digging.HoldDuration)
+
+	local currentCharacter = player.Character
+	local currentRoot = currentCharacter and currentCharacter:FindFirstChild("HumanoidRootPart")
+	local stillHere = currentRoot and currentRoot:IsA("BasePart")
+		and (currentRoot.Position - spot.Position).Magnitude <= Config.Digging.Range
+	if sound then
+		SoundFX.stop(sound)
+	end
+	digging[player] = nil
+	if not stillHere or data.Baits.cacing >= maxBag then
+		return
+	end
+
 	local gained = math.random(Config.Digging.MinPerDig, Config.Digging.MaxPerDig)
 	data.Baits.cacing = math.min(maxBag, data.Baits.cacing + gained)
 	DataManager.SyncClientData(player)
-
 	relocateSpot(spot)
 end)
-
 Players.PlayerRemoving:Connect(function(player)
 	lastDigAt[player] = nil
+	digging[player] = nil
 end)

@@ -65,6 +65,12 @@ Config.Digging = {
 	MinPerDig = 1,
 	MaxPerDig = 2,
 	MaxBag = 5, -- ditolak jika Baits.cacing >= 5
+	HoldDuration = 5, -- validasi server: cacing baru masuk setelah 5 detik penuh
+}
+
+Config.Sounds = {
+	DiggingSoundId = "rbxassetid://9114084427",
+	SplashSoundId = "rbxassetid://9117823374",
 }
 
 -- Tabel tangkapan. Chance dalam persen (total 100). Sell dalam unit.

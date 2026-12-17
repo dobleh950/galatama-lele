@@ -15,6 +15,7 @@ local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 local CastRejected = Remotes:WaitForChild("CastRejected", 10)
 local WeeklyLeaderboard = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("WeeklyLeaderboard"))
 local KopiBuff = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("KopiBuff"))
+local SoundFX = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("SoundFX"))
 KopiBuff.startExpiryLoop()
 local DrinkKopi = Remotes:WaitForChild("DrinkKopi", 10)
 DrinkKopi.OnServerEvent:Connect(function(player)
@@ -287,6 +288,10 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 
 	if success ~= true then
 		return -- ikan lepas / senar putus
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if root then
+		SoundFX.play(root, Config.Sounds.SplashSoundId, 0.6, 60)
 	end
 	local reward = math.floor(pending.SellValue)
 	if reward > 0 and DataManager.AddCoins(player, reward) then
