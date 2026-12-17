@@ -417,10 +417,69 @@ end
 
 section("Siang", daylight)
 section("Jalan", paths)
+local function chalkboard()
+	local base = CF(-44, 0, 60)
+	local frame = folder(decor, "PapanMingguan")
+	local front = CFrame.Angles(0, math.pi/2, 0)
+	part(frame, "Pondasi", V(1.4, 0.6, 13), base * CF(0, 0.3, 0), jati, M.Wood, true)
+	for _, z in ipairs({ 55.4, 64.6 }) do
+		part(frame, "Post", V(0.7, 12.4, 0.7), CF(-44, 6.2, z), jati, M.Wood, true)
+	end
+	part(frame, "BalokAtap", V(1.0, 0.9, 11.6), CF(-44, 12.4, 60), jati, M.Wood, true)
+	part(frame, "BalokBawah", V(0.8, 0.6, 11.6), CF(-44, 0.9, 60), jati, M.Wood, true)
+
+	local function panel(name, z, title)
+		local board = part(frame, name, V(3.8, 11, 0.45), CF(-44, 6.5, z) * front, rgb(20, 38, 29), M.SmoothPlastic, true)
+		local gui = Instance.new("SurfaceGui")
+		gui.Name, gui.Face = name, Enum.NormalId.Front
+		gui.SizingMode, gui.PixelsPerStud, gui.LightInfluence, gui.MaxDistance = Enum.SurfaceGuiSizingMode.PixelsPerStud, 40, 0, 120
+		local label = Instance.new("TextLabel")
+		label.BackgroundTransparency, label.Size = 1, UDim2.fromScale(1, 1)
+		label.Font, label.TextSize, label.TextWrapped = Enum.Font.GothamBold, 17, true
+		label.TextColor3, label.TextXAlignment, label.TextYAlignment = rgb(255, 247, 222), Enum.TextXAlignment.Center, Enum.TextYAlignment.Top
+		label.Text = title
+		label.Parent, gui.Parent = gui, board
+		return label
+	end
+
+	local heavyLabel = panel("PapanBerat", 57.6, "TOP 10 TERBERAT (kg)")
+	local countLabel = panel("PapanBanyak", 62.4, "TOP 10 TERBANYAK (ekor)")
+	local WB = require(script.Parent:WaitForChild("WeeklyLeaderboard"))
+
+	local function paint()
+		WB.refresh()
+		local function text(top, unit, title)
+			local lines = { title }
+			if #top == 0 then
+				lines[#lines + 1] = "Belum ada tangkapan"
+			else
+				for i = 1, math.min(10, #top) do
+					local v = unit == "kg" and string.format("%.1f", top[i].value / 100) or tostring(top[i].value)
+					lines[#lines + 1] = string.format("%2d. %-18s %s", i, string.sub(top[i].name, 1, 18), v)
+				end
+			end
+			lines[#lines + 1] = "#1 50 | #2 30 | #3 15 | #4-10 3 Perak"
+			lines[#lines + 1] = "Reset " .. WB.status()
+			return table.concat(lines, "\n")
+		end
+		heavyLabel.Text = text(WB.top("heavy", 10), "kg", "TOP 10 TERBERAT (kg)")
+		countLabel.Text = text(WB.top("count", 10), "ekor", "TOP 10 TERBANYAK (ekor)")
+	end
+
+	paint()
+	task.spawn(function()
+		while true do
+			task.wait(60)
+			pcall(paint)
+		end
+	end)
+end
+
 section("Kebun", garden)
 section("Kuli Serok", serok)
 section("Warung", warung)
 section("Klasemen", standings)
+section("Papan Mingguan", chalkboard)
 section("Kanopi", canopies)
 section("Bangku", benches)
 section("Bambu", fences)

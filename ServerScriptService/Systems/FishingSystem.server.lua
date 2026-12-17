@@ -13,6 +13,7 @@ local CastRod = Remotes:WaitForChild("CastRod", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
 local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 local CastRejected = Remotes:WaitForChild("CastRejected", 10)
+local WeeklyLeaderboard = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("WeeklyLeaderboard"))
 
 while not _G.DataManager or not _G.SessionManager do
 	task.wait(0.1)
@@ -286,6 +287,9 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	end
 	if pending.Mode == "GALATAMA" and pending.Weight > 0 then
 		SessionManager.RecordCatch(player, pending.Weight, pending.IsIkanPita)
+	end
+	if pending.Weight > 0 then
+		WeeklyLeaderboard.record(player, pending.Weight)
 	end
 end)
 
