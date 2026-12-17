@@ -216,6 +216,16 @@ local function makeTree(x: number, z: number, scale: number, parent: Instance)
 	end
 end
 
+-- Satu seksi dekor error TIDAK boleh membunuh seksi lain (spawn/pagar/DigSpots).
+-- Kejadian 17 Des: Enum.Material.Clay (tidak valid) di pot warung membuat
+-- build() berhenti sebelum spawn gerbang, pagar, dan DigSpots terpasang.
+local function buildSection(name: string, fn: () -> ())
+	local ok, err = pcall(fn)
+	if not ok then
+		warn("[MapBuilder] Seksi " .. name .. " gagal, lanjut seksi lain: " .. tostring(err))
+	end
+end
+
 local function build()
 	for _, name in ipairs({ "PondZone", "Lapaks", "DigSpots", "EmpangDecor", "SpawnLocation" }) do
 		local old = Workspace:FindFirstChild(name)
@@ -223,6 +233,48 @@ local function build()
 			old:Destroy()
 		end
 	end
+	-- SpawnLocation bawaan place bisa bersarang di mana saja: hapus semua dulu.
+	for _, inst in ipairs(Workspace:GetDescendants()) do
+		if inst:IsA("SpawnLocation") then
+			inst:Destroy()
+		end
+	end
+
+	-- ===== Spawn gerbang Barat: PALING AWAL, sebelum dekor apa pun =====
+	-- Karakter bisa spawn sebelum MapBuilder selesai; spawn tengah bawaan
+	-- harus sudah hilang dan guard harus sudah terpasang sejak detik pertama.
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "SpawnLocation"
+	spawn.Size = Vector3.new(10, 1, 10)
+	spawn.CFrame = CFrame.new(-FENCE_X + 14, 0.9, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	spawn.Color = COLORS.concreteDark
+	spawn.Material = Enum.Material.Concrete
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Enabled = true
+	spawn.Parent = Workspace
+	local function teleportToGate(character: Model)
+		task.spawn(function()
+			local hrp = character:WaitForChild("HumanoidRootPart", 10)
+			if hrp and hrp:IsA("BasePart")
+				and math.abs(hrp.Position.X) < POND_LENGTH / 2 + 6
+				and math.abs(hrp.Position.Z) < POND_WIDTH / 2 + 6 then
+				hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
+			end
+		end)
+	end
+	local function guardSpawn(player: Player)
+		-- Karakter yang SUDAH ada saat script jalan (spawn tengah sebelum
+		-- MapBuilder selesai) ikut dipindah, bukan cuma CharacterAdded berikut.
+		if player.Character then
+			teleportToGate(player.Character)
+		end
+		player.CharacterAdded:Connect(teleportToGate)
+	end
+	for _, player in ipairs(Players:GetPlayers()) do
+		guardSpawn(player)
+	end
+	Players.PlayerAdded:Connect(guardSpawn)
 
 	-- Lighting malam sinematik tapi ringan di HP: atmosphere + bloom tipis,
 	-- color correction hangat, fog jauh, langit berbintang. ClockTime tetap 20.
@@ -589,6 +641,73 @@ local function build()
 		end
 	end
 
+	-- ===== Pagar kayu keliling (celah gerbang di Barat) =====
+	local fence = Instance.new("Folder")
+	fence.Name = "Pagar"
+	fence.Parent = decor
+	local function fenceRun(x1: number, z1: number, x2: number, z2: number)
+		local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
+		local yawF = math.atan2(-(z2 - z1), x2 - x1)
+		local mid = CFrame.new((x1 + x2) / 2, 0, (z1 + z2) / 2) * CFrame.Angles(0, yawF, 0)
+		makePart("PagarPanel", Vector3.new(length, 8, 0.5), mid * CFrame.new(0, 4, 0),
+			COLORS.woodLight, Enum.Material.WoodPlanks, fence)
+		makePart("PagarRelAtas", Vector3.new(length, 0.6, 0.8), mid * CFrame.new(0, 7.8, 0),
+			COLORS.woodDark, Enum.Material.Wood, fence)
+		-- Bilah vertikal tipis di muka panel: pagar tidak rata polos.
+		local slats = math.floor(length / 7)
+		for i = 0, slats do
+			local lx = -length / 2 + 3 + i * 7
+			if lx < length / 2 - 2 then
+				makePart("BilahPagar", Vector3.new(0.55, 8.4, 0.72),
+					mid * CFrame.new(lx, 4.2, 0),
+					i % 2 == 0 and COLORS.woodLight or COLORS.wood,
+					Enum.Material.Wood, fence).CanCollide = false
+			end
+		end
+		local posts = math.max(2, math.floor(length / 14))
+		for i = 0, posts do
+			local t = i / posts
+			makePart("TiangPagar", Vector3.new(0.9, 9, 0.9),
+				CFrame.new(x1 + (x2 - x1) * t, 4.5, z1 + (z2 - z1) * t),
+				COLORS.woodDark, Enum.Material.Wood, fence)
+		end
+	end
+	fenceRun(-FENCE_X, -FENCE_Z, FENCE_X, -FENCE_Z) -- Utara
+	fenceRun(-FENCE_X, FENCE_Z, FENCE_X, FENCE_Z) -- Selatan
+	fenceRun(FENCE_X, -FENCE_Z, FENCE_X, FENCE_Z) -- Timur
+	fenceRun(-FENCE_X, -FENCE_Z, -FENCE_X, -9) -- Barat atas gerbang
+	fenceRun(-FENCE_X, 9, -FENCE_X, FENCE_Z) -- Barat bawah gerbang
+
+	-- ===== DigSpots: kebun belakang Selatan (di luar kanopi, dalam pagar) =====
+	-- Relokasi acak DiggingSystem: z = tepi kolam +18..+34 => 44..60, tetap di kebun ini.
+	local digSpots = Instance.new("Folder")
+	digSpots.Name = "DigSpots"
+	digSpots.Parent = Workspace
+	makePart("KebunBelakang", Vector3.new(POND_LENGTH + 20, 0.35, 18),
+		CFrame.new(0, 0.18, FENCE_Z - 10), Color3.fromRGB(58, 74, 40), Enum.Material.Grass, decor)
+	for i = 1, 4 do
+		local x = -60 + (i - 1) * 40
+		local spot = makePart("Spot_" .. i, Vector3.new(9, 0.7, 9),
+			CFrame.new(x, 0.55, FENCE_Z - 11),
+			Color3.fromRGB(74, 54, 36), Enum.Material.Ground, digSpots)
+		spot:SetAttribute("SpotId", i)
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.ActionText = "Nyangkul Cacing"
+		prompt.ObjectText = "Tanah Gembur"
+		prompt.MaxActivationDistance = 16
+		prompt.Parent = spot
+		-- Gundukan tanah + semak kecil penanda
+		local mound = makePart("Gundukan", Vector3.new(4, 1.4, 4),
+			CFrame.new(x + 2.5, 0.9, FENCE_Z - 13.5), Color3.fromRGB(88, 64, 42),
+			Enum.Material.Ground, decor)
+		mound.Shape = Enum.PartType.Ball
+		mound.CanCollide = false
+	end
+	makeSign(decor, "PapanKebun", Vector3.new(16, 2.6, 0.4),
+		CFrame.new(0, 3.4, FENCE_Z - 19.5) * CFrame.Angles(0, math.pi, 0),
+		"KEBUN CACING — NYANGKUL GRATIS", COLORS.signBoard, COLORS.cream)
+
+	buildSection("WarungKopi", function()
 	-- ===== Warung kopi (tenggara, menghadap Barat/Utara ke area kolam) =====
 	local warung = Instance.new("Folder")
 	warung.Name = "WarungKopi"
@@ -673,7 +792,7 @@ local function build()
 	end
 	for _, dx in ipairs({ -13, 13 }) do
 		makeCyl("PotTanaman", 1.3, 1.7, CFrame.new(wx + dx, 1.25, wz - wD / 2 - 5.4),
-			Color3.fromRGB(160, 84, 52), Enum.Material.Clay, warung).CanCollide = false
+			Color3.fromRGB(160, 84, 52), Enum.Material.Brick, warung).CanCollide = false
 		makeBall("TanamanPot", Vector3.new(2.1, 1.7, 2.1),
 			CFrame.new(wx + dx, 2.6, wz - wD / 2 - 5.4), COLORS.leafLight, Enum.Material.Grass, warung)
 	end
@@ -687,6 +806,9 @@ local function build()
 	wl.Range = 34
 	wl.Parent = warungLight
 
+	end)
+
+	buildSection("PintuMasuk", function()
 	-- ===== Pintu masuk Barat: gerbang + banner + spawn =====
 	local gate = Instance.new("Folder")
 	gate.Name = "PintuMasuk"
@@ -709,106 +831,9 @@ local function build()
 		CFrame.new(0, 7, -FENCE_Z + 1.2) * CFrame.Angles(0, math.pi, 0),
 		"KOLAM PANCING\nGALATAMA LELE \"BARKAH\"", COLORS.banner, COLORS.bannerText)
 
-	local spawn = Instance.new("SpawnLocation")
-	spawn.Name = "SpawnLocation"
-	spawn.Size = Vector3.new(10, 1, 10)
-	-- Di gerbang Barat di atas JalanMasuk, menghadap Timur ke empang.
-	spawn.CFrame = CFrame.new(-FENCE_X + 14, 0.9, 0) * CFrame.Angles(0, -math.pi / 2, 0)
-	spawn.Color = COLORS.concreteDark
-	spawn.Material = Enum.Material.Concrete
-	spawn.Anchored = true
-	spawn.Neutral = true
-	spawn.Enabled = true
-	spawn.Parent = Workspace
-	-- Hapus SpawnLocation bawaan place (di tengah) agar tidak dipilih acak.
-	for _, inst in ipairs(Workspace:GetDescendants()) do
-		if inst:IsA("SpawnLocation") and inst ~= spawn then
-			inst:Destroy()
-		end
-	end
-	-- Jaga-jaga: karakter yang tetap lahir di area kolam dipindah ke gerbang.
-	local function guardSpawn(player: Player)
-		player.CharacterAdded:Connect(function(character)
-			task.defer(function()
-				local hrp = character:FindFirstChild("HumanoidRootPart")
-				if hrp and math.abs(hrp.Position.X) < POND_LENGTH / 2 + 6
-					and math.abs(hrp.Position.Z) < POND_WIDTH / 2 + 6 then
-					hrp.CFrame = spawn.CFrame + Vector3.new(0, 3, 0)
-				end
-			end)
-		end)
-	end
-	for _, player in ipairs(Players:GetPlayers()) do
-		guardSpawn(player)
-	end
-	Players.PlayerAdded:Connect(guardSpawn)
+	end)
 
-	-- ===== Pagar kayu keliling (celah gerbang di Barat) =====
-	local fence = Instance.new("Folder")
-	fence.Name = "Pagar"
-	fence.Parent = decor
-	local function fenceRun(x1: number, z1: number, x2: number, z2: number)
-		local length = math.sqrt((x2 - x1) ^ 2 + (z2 - z1) ^ 2)
-		local yawF = math.atan2(-(z2 - z1), x2 - x1)
-		local mid = CFrame.new((x1 + x2) / 2, 0, (z1 + z2) / 2) * CFrame.Angles(0, yawF, 0)
-		makePart("PagarPanel", Vector3.new(length, 8, 0.5), mid * CFrame.new(0, 4, 0),
-			COLORS.woodLight, Enum.Material.WoodPlanks, fence)
-		makePart("PagarRelAtas", Vector3.new(length, 0.6, 0.8), mid * CFrame.new(0, 7.8, 0),
-			COLORS.woodDark, Enum.Material.Wood, fence)
-		-- Bilah vertikal tipis di muka panel: pagar tidak rata polos.
-		local slats = math.floor(length / 7)
-		for i = 0, slats do
-			local lx = -length / 2 + 3 + i * 7
-			if lx < length / 2 - 2 then
-				makePart("BilahPagar", Vector3.new(0.55, 8.4, 0.72),
-					mid * CFrame.new(lx, 4.2, 0),
-					i % 2 == 0 and COLORS.woodLight or COLORS.wood,
-					Enum.Material.Wood, fence).CanCollide = false
-			end
-		end
-		local posts = math.max(2, math.floor(length / 14))
-		for i = 0, posts do
-			local t = i / posts
-			makePart("TiangPagar", Vector3.new(0.9, 9, 0.9),
-				CFrame.new(x1 + (x2 - x1) * t, 4.5, z1 + (z2 - z1) * t),
-				COLORS.woodDark, Enum.Material.Wood, fence)
-		end
-	end
-	fenceRun(-FENCE_X, -FENCE_Z, FENCE_X, -FENCE_Z) -- Utara
-	fenceRun(-FENCE_X, FENCE_Z, FENCE_X, FENCE_Z) -- Selatan
-	fenceRun(FENCE_X, -FENCE_Z, FENCE_X, FENCE_Z) -- Timur
-	fenceRun(-FENCE_X, -FENCE_Z, -FENCE_X, -9) -- Barat atas gerbang
-	fenceRun(-FENCE_X, 9, -FENCE_X, FENCE_Z) -- Barat bawah gerbang
-
-	-- ===== DigSpots: kebun belakang Selatan (di luar kanopi, dalam pagar) =====
-	-- Relokasi acak DiggingSystem: z = tepi kolam +18..+34 => 44..60, tetap di kebun ini.
-	local digSpots = Instance.new("Folder")
-	digSpots.Name = "DigSpots"
-	digSpots.Parent = Workspace
-	makePart("KebunBelakang", Vector3.new(POND_LENGTH + 20, 0.35, 18),
-		CFrame.new(0, 0.18, FENCE_Z - 10), Color3.fromRGB(58, 74, 40), Enum.Material.Grass, decor)
-	for i = 1, 4 do
-		local x = -60 + (i - 1) * 40
-		local spot = makePart("Spot_" .. i, Vector3.new(9, 0.7, 9),
-			CFrame.new(x, 0.55, FENCE_Z - 11),
-			Color3.fromRGB(74, 54, 36), Enum.Material.Ground, digSpots)
-		spot:SetAttribute("SpotId", i)
-		local prompt = Instance.new("ProximityPrompt")
-		prompt.ActionText = "Nyangkul Cacing"
-		prompt.ObjectText = "Tanah Gembur"
-		prompt.MaxActivationDistance = 16
-		prompt.Parent = spot
-		-- Gundukan tanah + semak kecil penanda
-		local mound = makePart("Gundukan", Vector3.new(4, 1.4, 4),
-			CFrame.new(x + 2.5, 0.9, FENCE_Z - 13.5), Color3.fromRGB(88, 64, 42),
-			Enum.Material.Ground, decor)
-		mound.Shape = Enum.PartType.Ball
-		mound.CanCollide = false
-	end
-	makeSign(decor, "PapanKebun", Vector3.new(16, 2.6, 0.4),
-		CFrame.new(0, 3.4, FENCE_Z - 19.5) * CFrame.Angles(0, math.pi, 0),
-		"KEBUN CACING — NYANGKUL GRATIS", COLORS.signBoard, COLORS.cream)
-
+	buildSection("DekorAkhir", function()
 	-- ===== Dekor: pohon, semak, rumput =====
 	local treeSpots = {
 		{ -98, -52, 1.2 }, { -70, -56, 1 }, { 40, -56, 1.15 }, { 96, -50, 1.25 },
@@ -887,6 +912,7 @@ local function build()
 			Color3.fromRGB(105, 105, 100), Enum.Material.Slate, decor)
 		rock.Shape = Enum.PartType.Ball
 	end
+	end)
 end
 
 build()
