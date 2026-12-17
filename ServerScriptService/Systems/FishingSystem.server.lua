@@ -121,6 +121,7 @@ local function rollCatch(mode: string, essenBonus: boolean): table
 
 	return {
 		Id = chosen.Id,
+		Name = chosen.Name,
 		Weight = weight,
 		SellValue = sellValue,
 		IsIkanPita = chosen.Id == "ikan_pita",
@@ -341,6 +342,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		PendingCatches[player] = {
 			Mode = mode,
 			Id = catch.Id,
+			Name = catch.Name,
 			Weight = catch.Weight,
 			SellValue = catch.SellValue,
 			IsIkanPita = catch.IsIkanPita,
@@ -394,9 +396,12 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	end
 	local reward = math.floor(pending.SellValue)
 	if reward > 0 and DataManager.AddCoins(player, reward) then
-		local name = pending.IsIkanPita and "Ikan Pita" or (pending.Id == "sampah" and "Sampah" or "Lele")
-		ReelResult:FireClient(player, string.format("Dapat %s %.1f kg • +%s",
-			name, pending.Weight, Config.FormatPerak(reward)))
+		local name = pending.Name or (pending.IsIkanPita and "Ikan Pita" or (pending.Id == "sampah" and "Sampah" or "Lele"))
+		ReelResult:FireClient(player, {
+			kind = "catch",
+			message = string.format("Dapat %s %.1f kg (+%s)",
+				name, pending.Weight, Config.FormatPerak(reward)),
+		})
 	end
 	if pending.Mode == "GALATAMA" and pending.Weight > 0 and pending.Id ~= "sampah" then
 		SessionManager.RecordCatch(player, pending.Weight, pending.IsIkanPita)

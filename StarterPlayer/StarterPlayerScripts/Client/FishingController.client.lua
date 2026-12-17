@@ -76,13 +76,18 @@ local function clearVisual()
 end
 
 ReelResult.OnClientEvent:Connect(function(payload)
-	if type(payload) == "table" then
-		reeling = false
-		holding = false
-		serverCancelled = true
-		clearVisual()
-		showToast(payload.message or "Mancing dibatalkan.")
+	local isTable = type(payload) == "table"
+	local message = isTable and payload.message or payload
+	if type(message) ~= "string" then
+		return
 	end
+	reeling = false
+	holding = false
+	if isTable and payload.cancel then
+		serverCancelled = true
+		showToast(message)
+	end
+	clearVisual()
 end)
 
 local function inAnyMatingZone()

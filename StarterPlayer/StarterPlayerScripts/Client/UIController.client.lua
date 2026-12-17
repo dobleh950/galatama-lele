@@ -20,6 +20,7 @@ local SessionUpdate = Remotes:WaitForChild("SessionUpdate", 10)
 local ShopAction = Remotes:WaitForChild("ShopAction", 10)
 local DigWorm = Remotes:WaitForChild("DigWorm", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
+local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 local RedeemCode = Remotes:WaitForChild("RedeemCode", 10)
 
 local gui = UIComponents.CreateScreenGui("MainGui", player:WaitForChild("PlayerGui", 10))
@@ -441,6 +442,12 @@ SessionUpdate.OnClientEvent:Connect(function(state, timeLeft, leaderboard)
 		boardText.Text = table.concat(lines, "\n")
 	else
 		boardText.Text = "Belum ada peserta"
+	end
+end)
+
+ReelResult.OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" and payload.kind == "catch" and type(payload.message) == "string" then
+		showToast(payload.message)
 	end
 end)
 
