@@ -13,7 +13,6 @@ local CastRod = Remotes:WaitForChild("CastRod", 10)
 local HookFish = Remotes:WaitForChild("HookFish", 10)
 local ReelResult = Remotes:WaitForChild("ReelResult", 10)
 local CastRejected = Remotes:WaitForChild("CastRejected", 10)
-local SocialNotify = Remotes:WaitForChild("SocialNotify", 10)
 local WeeklyLeaderboard = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("WeeklyLeaderboard"))
 local KopiBuff = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("KopiBuff"))
 local SoundFX = require(script.Parent.Parent:WaitForChild("Core"):WaitForChild("SoundFX"))
@@ -181,7 +180,12 @@ local function updateTension(player: Player, pending: table, dt: number): number
 	local rodId = pending.RodId or data.EquippedRod
 	local lineId = pending.LineId or data.EquippedLine
 	local difficulty = difficultyFor(data, pending.Weight, rodId, lineId)
-	pending.Tension = math.clamp((pending.Tension or 0.35) + dt * (0.25 + difficulty * 0.75), 0, 1)
+	local previous = pending.Tension or 0.35
+	local nextTension = math.clamp(previous + dt * (0.25 + difficulty * 0.75), 0, 1)
+	if previous < 1 and nextTension >= 1 then
+		data.LineHits = (data.LineHits or 0) + 1 -- transisi naik ke 100% (debounce edge)
+	end
+	pending.Tension = nextTension
 	pending.TensionAt = os.clock()
 	return difficulty
 end
@@ -205,7 +209,42 @@ local function breakRod(player: Player, data: table, rodId: string)
 	else
 		msg = msg .. " Cek WARUNG untuk ganti/jualan."
 	end
-	SocialNotify:FireClient(player, { kind = "toast", message = msg })
+	ReelResult:FireClient(player, { cancel = true, message = msg })
+end
+
+local function lineLimit(data, pending)
+	local line = Config.Lines[pending.LineId or data.EquippedLine]
+	return (line and line.SnapAt or 5), (line and line.Name or "Senar")
+end
+
+local function snapLineIfBroken(player, data, pending)
+	local limit, name = lineLimit(data, pending)
+	local hits = data.LineHits or 0
+	if pending.Tension < 1 or hits < limit then return false end
+	PendingCatches[player] = nil
+	data.LineHits = 0
+	data.EquippedLine = "none" -- turunkan status senar; cast pakai fallback standar
+	DataManager.SyncClientData(player)
+	ReelResult:FireClient(player, { cancel = true, message = string.format("%s putus! (%d/%d mentok 100%%)", name, hits, limit) })
+	return true
+end
+
+local function inMatingZone(player, mode)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	if mode == "HARIAN" then
+		local pond = Workspace:FindFirstChild("PondHarian")
+		if not pond or not pond:IsA("BasePart") then return false end
+		local half = pond.Size / 2
+		local offset = root.Position - pond.Position
+		return math.abs(offset.X) <= half.X + 10 and math.abs(offset.Z) <= half.Z + 10 and root.Position.Y >= pond.Position.Y - 2
+	end
+	local lapakId = player:GetAttribute("LapakId")
+	local lapaks = Workspace:FindFirstChild("Lapaks")
+	local lapak = lapakId and lapaks and lapaks:FindFirstChild("Lapak_" .. lapakId)
+	if not lapak or not lapak:IsA("BasePart") then return false end
+	local offset = root.Position - lapak.Position
+	return math.abs(offset.X) <= lapak.Size.X / 2 + 10 and math.abs(offset.Z) <= 12 and root.Position.Y >= lapak.Position.Y - 2
 end
 
 CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
@@ -334,6 +373,9 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	end
 	local data = DataManager.GetData(player)
 	updateTension(player, pending, math.max(0, os.clock() - (pending.TensionAt or pending.hookTime)))
+	if snapLineIfBroken(player, data, pending) then
+		return
+	end
 	if pending.Tension >= 1 and pending.Weight >= 10 and isLowRod(pending.RodId) then
 		PendingCatches[player] = nil
 		if data then
@@ -371,11 +413,21 @@ task.spawn(function()
 		task.wait(0.1)
 		for player, pending in pairs(PendingCatches) do
 			local data = DataManager.GetData(player)
-			if data and pending.RodId then
-				updateTension(player, pending, 0.1)
-				if pending.Tension >= 1 and pending.Weight >= 10 and isLowRod(pending.RodId) then
+			if not data then
+				PendingCatches[player] = nil
+			else
+				local effective = GetEffectiveRod(player, data)
+				if data.EquippedRod == "none" or effective == "none" or not inMatingZone(player, pending.Mode) then
 					PendingCatches[player] = nil
-					breakRod(player, data, pending.RodId)
+					ReelResult:FireClient(player, { cancel = true, message = "Mancing dibatalkan (joran dilepas / keluar area)." })
+				else
+					updateTension(player, pending, 0.1)
+					if snapLineIfBroken(player, data, pending) then
+						-- sesi sudah dibatalkan
+					elseif pending.Tension >= 1 and pending.Weight >= 10 and isLowRod(pending.RodId) then
+						PendingCatches[player] = nil
+						breakRod(player, data, pending.RodId)
+					end
 				end
 			end
 		end

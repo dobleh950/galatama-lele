@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
 local ShopAction = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("ShopAction", 10)
+local SocialNotify = ReplicatedStorage:WaitForChild("Remotes", 10):WaitForChild("SocialNotify", 10)
 
 -- Tunggu DataManager & SessionManager siap (urutan start script tidak dijamin).
 while not _G.DataManager or not _G.SessionManager do
@@ -101,6 +102,7 @@ handlers.buy_line = function(player, data, itemId)
 		return notEnough(price)
 	end
 	data.EquippedLine = itemId
+	data.LineHits = 0 -- senar baru: counter mentok bersih
 	DataManager.SyncClientData(player)
 	return true, line.Name .. " dibeli dan dipakai"
 end
@@ -219,7 +221,7 @@ task.spawn(function()
 	local spot = game:GetService("Workspace"):WaitForChild("KuliSerokSpot", 30)
 	if not spot or not spot:IsA("BasePart") then return end
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Serok Sampah"
+	prompt.ActionText = "Serok Ikan"
 	prompt.ObjectText = "Kuli Serok"
 	prompt.MaxActivationDistance = 5
 	prompt.RequiresLineOfSight = false
@@ -239,6 +241,7 @@ task.spawn(function()
 		end
 		cooldowns[player] = os.clock()
 		DataManager.AddCoins(player, Config.KuliSerok.RewardPerTask)
+		SocialNotify:FireClient(player, { kind = "toast", message = "Serok Ikan! +" .. Config.FormatPerak(Config.KuliSerok.RewardPerTask) })
 	end)
 end)
 

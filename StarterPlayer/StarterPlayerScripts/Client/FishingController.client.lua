@@ -39,6 +39,7 @@ local reeling = false
 local holding = false
 local castOrigin: Vector3? = nil
 local castCancelled = false
+local serverCancelled = false
 local toastToken = 0
 
 local function showToast(message: string)
@@ -52,8 +53,6 @@ local function showToast(message: string)
 		end
 	end)
 end
-
-ReelResult.OnClientEvent:Connect(showToast)
 
 local function hideToast()
 	toastToken += 1
@@ -74,6 +73,43 @@ local function clearVisual()
 		linePart = nil
 	end
 	-- Joran tetap di tangan walau tidak sedang lempar.
+end
+
+ReelResult.OnClientEvent:Connect(function(payload)
+	if type(payload) == "table" then
+		reeling = false
+		holding = false
+		serverCancelled = true
+		clearVisual()
+		showToast(payload.message or "Mancing dibatalkan.")
+	end
+end)
+
+local function inAnyMatingZone()
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root then return false end
+	for _, name in ipairs({ "PondHarian", "PondGalatama" }) do
+		local pond = Workspace:FindFirstChild(name)
+		if pond and pond:IsA("BasePart") then
+			local half = pond.Size / 2
+			local offset = root.Position - pond.Position
+			if math.abs(offset.X) <= half.X + 12 and math.abs(offset.Z) <= half.Z + 12 and root.Position.Y >= pond.Position.Y - 2 then
+				return true
+			end
+		end
+	end
+	local lapaks = Workspace:FindFirstChild("Lapaks")
+	if lapaks then
+		for _, lapak in ipairs(lapaks:GetChildren()) do
+			if lapak:IsA("BasePart") then
+				local offset = root.Position - lapak.Position
+				if math.abs(offset.X) <= lapak.Size.X / 2 + 12 and math.abs(offset.Z) <= 16 and root.Position.Y >= lapak.Position.Y - 2 then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 local function ensureRod()
@@ -306,8 +342,20 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	local redTime = 0
 	local started = os.clock()
 	local success = false
+	local cancelReason = nil
 
 	while reeling do
+		local rodId = player:GetAttribute("EquippedRod") or "none"
+		if rodId == "none" then
+			cancelReason = "joran dilepas"
+			success = false
+			break
+		end
+		if not inAnyMatingZone() then
+			cancelReason = "keluar area"
+			success = false
+			break
+	 end
 		local dt = RunService.RenderStepped:Wait()
 		-- Ikan menarik ke merah; menahan TARIK melawan + menambah progres.
 		tension += dt * (0.25 + difficulty * 0.75)
@@ -355,7 +403,12 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 	pullButton.Visible = false
 	castButton.Visible = true
 	clearVisual()
-	ReelResult:FireServer(success)
+	if cancelReason then
+		showToast("Mancing dibatalkan (" .. cancelReason .. ").")
+	end
+	if not serverCancelled then
+		ReelResult:FireServer(success)
+	end
 end)
 
 pullButton.MouseButton1Down:Connect(function()
