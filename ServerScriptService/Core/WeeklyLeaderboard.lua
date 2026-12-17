@@ -5,8 +5,9 @@ local G = _G.game or game
 local DataStoreService = G:GetService("DataStoreService")
 local Players = G:GetService("Players")
 local ReplicatedStorage = G:GetService("ReplicatedStorage")
-
-local HEAVY, COUNT, NAMES = "GalatamaWeeklyHeavy", "GalatamaWeeklyCount", "GalatamaWeeklyNames"
+local Config = require(ReplicatedStorage:WaitForChild("Shared", 10):WaitForChild("Config", 10))
+local suffix = "_v" .. tostring((Config.Leaderboard and Config.Leaderboard.Version) or 2)
+local HEAVY, COUNT, NAMES = "GalatamaWeeklyHeavy" .. suffix, "GalatamaWeeklyCount" .. suffix, "GalatamaWeeklyNames" .. suffix
 local TOP_N, PARTICIPATION = 10, 30 -- unit x10: peringkat 4-10 dapat 3 Perak
 local PRIZES = { [1] = 500, [2] = 300, [3] = 150 } -- 50 / 30 / 15 Perak
 
@@ -29,8 +30,12 @@ local function resolveName(userId)
 		nameCache[key] = name
 		return name
 	end
-	nameCache[key] = "Player " .. tostring(userId)
-	return nameCache[key]
+	return nil -- fallback TIDAK pernah dicache/disimpan ke DataStore
+end
+
+local function displayName(userId)
+	local name = resolveName(userId)
+	return name or ("Player " .. tostring(userId))
 end
 local cache = { heavy = {}, count = {}, week = "", resetIn = "--:--" }
 local started = false
@@ -108,7 +113,10 @@ function WeeklyLeaderboard.record(player, weightKg)
 		local prev = ws.heavy:GetAsync(id) or 0
 		ws.heavy:SetAsync(id, math.max(prev, grams))
 		ws.count:IncrementAsync(id, 1)
-		namesStore:SetAsync(NAMES .. "_" .. key .. "_" .. id, resolveName(player.UserId))
+		local name = resolveName(player.UserId)
+		if name then
+			namesStore:SetAsync(NAMES .. "_" .. key .. "_" .. id, name)
+		end
 	end)
 	if not ok then warn("[Weekly] Gagal merekam tangkapan", player.Name) end
 end
@@ -118,7 +126,7 @@ local function fetch(store, key)
 	if not ok then return {} end
 	local out = {}
 	for i, entry in ipairs(pages:GetCurrentPage()) do
-		local name = resolveName(tonumber(entry.key) or 0)
+		local name = displayName(tonumber(entry.key) or 0)
 		out[i] = { id = entry.key, name = name, value = entry.value }
 	end
 	return out
