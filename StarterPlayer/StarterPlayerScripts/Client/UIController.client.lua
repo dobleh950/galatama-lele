@@ -302,6 +302,26 @@ shopItem(gearPage, "Senar PE", "15.0 Perak", "buy_line", "pe")
 shopItem(baitPage, "Cacing 5x", "2.0 Perak", "buy_bait", "cacing_5")
 shopItem(baitPage, "Pelet 10x", "2.0 Perak", "buy_bait", "pelet_10")
 shopItem(baitPage, "Essen Oplosan", "5.0 Perak", "buy_essen", "oplosan")
+local kasbonButton = shopItem(baitPage, "Kasbon Hutang 0/20 · Kredit 0", "Pinjam 5 Perak", "kasbon_withdraw", "")
+local repayButton = shopItem(baitPage, "Lunasi Kasbon", "pakai Perak biasa", "kasbon_repay", "")
+local lakbanButton = shopItem(gearPage, "Lakban Patis", "1.0 Perak (+5 sesi)", "repair_patis", "")
+for _, button in ipairs({ kasbonButton, repayButton, lakbanButton }) do
+	local constraint = Instance.new("UITextSizeConstraint")
+	constraint.MinTextSize = 9
+	constraint.MaxTextSize = 14
+	constraint.Parent = button
+end
+local function refreshKasbon()
+	local debt = (player:GetAttribute("KasbonDebt") or 0) / 10
+	local credit = (player:GetAttribute("KasbonCredit") or 0) / 10
+	kasbonButton.Text = string.format("Kasbon Hutang %.1f/20 · Kredit %.1f\nPinjam 5 Perak", debt, credit)
+	lakbanButton.Visible = (player:GetAttribute("FreeRodSessionsLeft") or 0) <= 0
+end
+for _, attribute in ipairs({ "KasbonDebt", "KasbonCredit", "FreeRodSessionsLeft" }) do
+	player:GetAttributeChangedSignal(attribute):Connect(refreshKasbon)
+end
+refreshKasbon()
+
 shopItem(baitPage, "Hak Milik Pojokan — prioritas undian pojokan (4 kursi/server)", "250.0 Perak", "buy_corner_perm", "")
 
 for _, product in ipairs(Config.DevProducts) do

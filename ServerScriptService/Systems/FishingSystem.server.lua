@@ -124,9 +124,9 @@ local function GetEffectiveRod(player: Player, data: table): string
 	return data.EquippedRod
 end
 
-local function difficultyFor(data: table, weight: number, rodId: string): number
+local function difficultyFor(data: table, weight: number, rodId: string, lineId: string?): number
 	local rod = Config.Rods[rodId]
-	local line = Config.Lines[data.EquippedLine]
+	local line = Config.Lines[lineId or data.EquippedLine]
 	local power = (rod and rod.Power or 0.8) * (line and line.Strength or 1)
 	-- Babon 8kg+ di joran pinjaman (power 0.8) mendekati 1.0; gear tinggi menstabilkan.
 	return math.clamp(0.1 + (weight / 12) / power, 0.1, 1.0)
@@ -172,9 +172,14 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		data.EquippedRod = "pinjaman"
 	end
 	local effectiveRod = GetEffectiveRod(player, data)
-	if effectiveRod == "none" or data.EquippedLine == "none" then
-		CastRejected:FireClient(player, "Joran/senar belum kepasang, cek WARUNG")
+	if effectiveRod == "none" then
+		CastRejected:FireClient(player, "Joran belum kepasang, cek WARUNG")
 		return
+	end
+	-- Senar Pinjaman Panitia: belum punya senar tetap bisa mancing (anti-softlock).
+	local effectiveLine = data.EquippedLine
+	if effectiveLine == "none" or not Config.Lines[effectiveLine] then
+		effectiveLine = "standar"
 	end
 	if baitId ~= "cacing" and baitId ~= "pelet" then
 		return
@@ -224,7 +229,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 		end
 
 		local catch = rollCatch(mode, useEssen)
-		local difficulty = difficultyFor(data, catch.Weight, effectiveRod)
+		local difficulty = difficultyFor(data, catch.Weight, effectiveRod, effectiveLine)
 		PendingCatches[player] = {
 			Mode = mode,
 			Weight = catch.Weight,

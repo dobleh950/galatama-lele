@@ -25,8 +25,8 @@ local function ownsRod(data: table, rodId: string): boolean
 end
 
 -- Potong Perak lewat DataManager; false = saldo tidak cukup, data tidak diubah.
-local function pay(player: Player, priceUnit: number): boolean
-	return DataManager.DeductCoins(player, priceUnit)
+local function pay(player: Player, priceUnit: number, allowKasbon: boolean?): boolean
+	return DataManager.Pay(player, priceUnit, allowKasbon == true)
 end
 
 local function notEnough(priceUnit: number): (boolean, string)
@@ -94,7 +94,7 @@ handlers.buy_line = function(player, data, itemId)
 	if price <= 0 then
 		price = 150
 	end
-	if not pay(player, price) then
+	if not pay(player, price, itemId == "standar") then
 		return notEnough(price)
 	end
 	data.EquippedLine = itemId
@@ -112,7 +112,7 @@ handlers.buy_bait = function(player, data, itemId)
 	if not bait then
 		return false, "Paket umpan tidak dikenal"
 	end
-	if not pay(player, bait.Price) then
+	if not pay(player, bait.Price, true) then
 		return notEnough(bait.Price)
 	end
 	data.Baits[baitId] += bait.PackSize
@@ -163,6 +163,88 @@ handlers.buy_harian = function(player, _data, _itemId)
 	DataManager.SyncClientData(player)
 	return ok, msg
 end
+
+handlers.kasbon_withdraw = function(player, data, _itemId)
+	local debt = data.KasbonDebt or 0
+	if debt >= Config.Kasbon.MaxDebt then
+		return false, "Kasbon sudah mentok 20 Perak, lunasi dulu"
+	end
+	local amount = math.min(Config.Kasbon.MaxWithdrawPerClick, Config.Kasbon.MaxDebt - debt)
+	data.KasbonDebt = debt + amount
+	data.KasbonCredit = (data.KasbonCredit or 0) + amount
+	DataManager.SyncClientData(player)
+	return true, "Kasbon cair " .. Config.FormatPerak(amount) .. " (kredit khusus tiket/umpan/senar/lakban)"
+end
+
+handlers.kasbon_repay = function(player, data, _itemId)
+	local debt = data.KasbonDebt or 0
+	if debt <= 0 then
+		return false, "Tidak ada hutang kasbon"
+	end
+	local amount = math.min(debt, data.Coins)
+	if amount <= 0 then
+		return false, "Perak tidak cukup untuk melunasi kasbon"
+	end
+	data.Coins -= amount
+	data.KasbonDebt = debt - amount
+	DataManager.SyncClientData(player)
+	return true, "Kasbon dilunasi " .. Config.FormatPerak(amount) .. ", sisa hutang " .. Config.FormatPerak(data.KasbonDebt)
+end
+
+handlers.repair_patis = function(player, data, _itemId)
+	if data.FreeRodSessionsLeft > 0 then
+		return false, "Joran Patis belum patah"
+	end
+	if not pay(player, Config.Repair.LakbanCost, true) then
+		return notEnough(Config.Repair.LakbanCost)
+	end
+	data.FreeRodSessionsLeft = Config.Repair.PatisBonusSessions
+	data.EquippedRod = "patis"
+	DataManager.SyncClientData(player)
+	return true, "Patis dilakban hitam, +" .. Config.Repair.PatisBonusSessions .. " sesi"
+end
+
+-- Kuli Serok: titik kerja pinggir kolam timur, prompt dibuat di sini (bukan MapBuilder).
+task.spawn(function()
+	local Workspace = game:GetService("Workspace")
+	local pond = Workspace:WaitForChild("PondZone", 30)
+	if not pond or Workspace:FindFirstChild("KuliSerokSpot") then
+		return
+	end
+	local spot = Instance.new("Part")
+	spot.Name = "KuliSerokSpot"
+	spot.Size = Vector3.new(6, 1, 6)
+	spot.CFrame = CFrame.new(92, 0.6, 0)
+	spot.Color = Color3.fromRGB(70, 90, 60)
+	spot.Material = Enum.Material.Grass
+	spot.Anchored = true
+	spot.Parent = Workspace
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Serok Sampah"
+	prompt.ObjectText = "Kuli Serok"
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = spot
+	local cooldowns: { [Player]: number } = {}
+	prompt.Triggered:Connect(function(player)
+		local data = DataManager.GetData(player)
+		local hrp = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if not data or not hrp then
+			return
+		end
+		if (hrp.Position - spot.Position).Magnitude > 16 then
+			return
+		end
+		if os.clock() - (cooldowns[player] or -math.huge) < Config.KuliSerok.CooldownSec then
+			return
+		end
+		if data.Coins + (data.KasbonCredit or 0) >= 10 then
+			return -- hanya pemain bokek (<1 Perak), anti farming
+		end
+		cooldowns[player] = os.clock()
+		DataManager.AddCoins(player, Config.KuliSerok.RewardPerTask)
+	end)
+end)
 
 ShopAction.OnServerInvoke = function(player: Player, actionType: string, itemId: string): (boolean, string)
 	if type(actionType) ~= "string" or type(itemId) ~= "string" then

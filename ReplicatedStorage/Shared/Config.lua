@@ -136,4 +136,9 @@ Config.Social = {
 	NonLoanableRods = {}, -- isi rodId yang tidak boleh dipinjamkan
 }
 
+-- Anti-softlock & kasbon (unit x10).
+Config.Kasbon = { MaxDebt = 200, MaxWithdrawPerClick = 50, RepaymentRate = 0.5 }
+Config.Repair = { LakbanCost = 10, PatisBonusSessions = 5 }
+Config.KuliSerok = { RewardPerTask = 5, CooldownSec = 12 }
+
 return Config
