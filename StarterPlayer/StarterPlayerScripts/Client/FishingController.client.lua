@@ -320,6 +320,7 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 		end)
 		return
 	end
+	serverCancelled = false
 	reeling = true
 	castActive = false
 	setPromptsEnabled(false)
@@ -351,6 +352,14 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 		end
 	end
 	local tension = 0.35
+	-- Kirim durasi per perubahan input, bukan setiap frame atau nilai LineHits.
+	local wasHolding, duration, base = holding, 0, tension
+	local function flushInput()
+		if duration > 0 then
+			ReelResult:FireServer("pull", duration, wasHolding)
+			duration, base = 0, tension
+		end
+	end
 	local progress = 0
 	local redTime = 0
 	local started = os.clock()
@@ -370,15 +379,23 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 			break
 	 end
 		local dt = RunService.RenderStepped:Wait()
+		if not reeling then break end
+		if holding ~= wasHolding then
+			flushInput()
+			wasHolding = holding
+		end
+		duration += dt
+		local previous = tension
 		-- Ikan menarik ke merah; menahan TARIK melawan + menambah progres.
-		tension += dt * (0.25 + difficulty * 0.75)
+		local rate = 0.25 + difficulty * 0.75 - (holding and 0.85 or 0)
+		tension = base + duration * rate
 		if holding then
-			tension -= dt * 0.85
 			progress += dt * (0.45 - difficulty * 0.2)
 		else
 			progress += dt * 0.05
 		end
 		tension = math.clamp(tension, 0, 1)
+		if previous < 1 and tension >= 1 then flushInput() end
 		if hookedFish and bobber and bitePos then
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -421,6 +438,7 @@ HookFish.OnClientEvent:Connect(function(fishWeight, difficulty, isIkanPita)
 		showToast("Mancing dibatalkan (" .. cancelReason .. ").")
 	end
 	if not serverCancelled then
+		flushInput()
 		ReelResult:FireServer(success)
 	end
 end)

@@ -170,21 +170,20 @@ end
 
 -- Durabilitas senar: joran TIDAK pernah patah. Putus hanya ketika kepentok
 -- tegangan 100% mencapai SnapAt (standar 5, PE 30), di-reset saat putus/beli.
-local function updateTension(player: Player, pending: table, dt: number): number
-	local data = DataManager.GetData(player)
-	if not data then return 0 end
+local function updateTension(player, data, pending, dt, holding)
 	local rodId = pending.RodId or data.EquippedRod
 	local lineId = pending.LineId or data.EquippedLine
 	local difficulty = difficultyFor(data, pending.Weight, rodId, lineId)
 	local previous = pending.Tension or 0.35
-	local nextTension = math.clamp(previous + dt * (0.25 + difficulty * 0.75), 0, 1)
-	local now = os.clock()
-	local line = Config.Lines[lineId or data.EquippedLine]
-	local limit = (line and line.SnapAt or 5)
-	-- Hitung hanya saat transisi naik ke 100% dan minimal 1 detik sejak hit terakhir.
-	if previous < 1 and nextTension >= 1 and (pending.LastHitAt or 0) + 1 <= now then
+	local rate = 0.25 + difficulty * 0.75 - (holding and 0.85 or 0)
+	local nextTension = math.clamp(previous + dt * rate, 0, 1)
+	local line = Config.Lines[lineId]
+	local limit = line and line.SnapAt or 5
+	if nextTension < 0.85 then
+		pending.AtLimit = false
+	elseif nextTension >= 1 and not pending.AtLimit then
+		pending.AtLimit = true
 		data.LineHits = (data.LineHits or 0) + 1
-		pending.LastHitAt = now
 		if data.LineHits < limit then
 			SocialNotify:FireClient(player, {
 				kind = "toast",
@@ -193,8 +192,6 @@ local function updateTension(player: Player, pending: table, dt: number): number
 		end
 	end
 	pending.Tension = nextTension
-	pending.TensionAt = os.clock()
-	return difficulty
 end
 
 local function lineLimit(data, pending)
@@ -333,7 +330,7 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 			RodId = effectiveRod,
 			LineId = effectiveLine,
 			Tension = 0.35,
-			TensionAt = os.clock(),
+			InputTime = 0,
 			hookTime = os.clock(),
 		}
 		HookFish:FireClient(player, catch.Weight, difficulty, catch.IsIkanPita)
@@ -348,18 +345,25 @@ CastRod.OnServerEvent:Connect(function(player, targetPosition, baitId, essenId)
 	end)
 end)
 
-ReelResult.OnServerEvent:Connect(function(player, success)
+ReelResult.OnServerEvent:Connect(function(player, success, dt, holding)
 	local pending = PendingCatches[player]
 	if not pending then
 		return
 	end
-	-- Anti-exploit instant-win.
-	if os.clock() - pending.hookTime < 0.8 then
+	-- Putar ulang durasi input; server menghitung tegangan dan membatasi waktu total.
+	if success == "pull" then
+		if type(dt) ~= "number" or not (dt > 0) or type(holding) ~= "boolean" then return end
+		local elapsed = (pending.InputTime or 0) + dt
+		if elapsed > os.clock() - pending.hookTime + 0.1 then return end
+		local data = DataManager.GetData(player)
+		if not data then return end
+		pending.InputTime = elapsed
+		updateTension(player, data, pending, dt, holding)
+		snapLineIfBroken(player, data, pending)
 		return
 	end
-	local data = DataManager.GetData(player)
-	updateTension(player, pending, math.max(0, os.clock() - (pending.TensionAt or pending.hookTime)))
-	if snapLineIfBroken(player, data, pending) then
+	-- Anti-exploit instant-win.
+	if os.clock() - pending.hookTime < 0.8 then
 		return
 	end
 	PendingCatches[player] = nil
@@ -388,8 +392,7 @@ ReelResult.OnServerEvent:Connect(function(player, success)
 	end
 end)
 
--- Simulasi tension server-side: ketegangan naik tiap dt; 100% + ikan >= 10 kg
--- pada joran Karbon ke bawah langsung patah dan sesi tarikan dibatalkan.
+-- Validasi sesi tetap berjalan meski tidak ada input.
 task.spawn(function()
 	while true do
 		task.wait(0.1)
@@ -402,11 +405,6 @@ task.spawn(function()
 				if data.EquippedRod == "none" or effective == "none" or not inMatingZone(player, pending.Mode) then
 					PendingCatches[player] = nil
 					ReelResult:FireClient(player, { cancel = true, message = "Mancing dibatalkan (joran dilepas / keluar area)." })
-				else
-					updateTension(player, pending, 0.1)
-					if snapLineIfBroken(player, data, pending) then
-										-- sesi sudah dibatalkan
-									end
 				end
 			end
 		end

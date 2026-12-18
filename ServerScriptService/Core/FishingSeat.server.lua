@@ -1,7 +1,7 @@
 -- FishingSeat.server.lua — bangku mancing: matikan auto-duduk, duduk lewat ProximityPrompt.
 local Workspace = game:GetService("Workspace")
 
-local configured = 0
+local configured = setmetatable({}, { __mode = "k" })
 
 local function objectText(seat)
 	local node = seat.Parent
@@ -16,6 +16,10 @@ local function objectText(seat)
 end
 
 local function configure(seat)
+	if not seat:IsA("Seat") or configured[seat] then return end
+	configured[seat] = true
+	seat.CanTouch = false
+	seat.Disabled = seat.Occupant == nil
 	local existing = seat:FindFirstChildOfClass("ProximityPrompt")
 	if seat:GetAttribute("BenchPrompt") and existing and existing:GetAttribute("BenchHooked") then
 		-- Prompt lama: perbarui properti tanpa menggandakan handler.
@@ -31,7 +35,6 @@ local function configure(seat)
 		existing:Destroy() -- prompt lama tanpa marker: ganti bersih
 	end
 	seat:SetAttribute("BenchPrompt", true)
-	seat.Disabled = true -- kosong: tidak otomatis duduk saat lewat/menyentuh
 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = "PromptDuduk"
@@ -70,28 +73,9 @@ local function configure(seat)
 			prompt.Enabled = false
 		end
 	end)
-
-	configured += 1
 end
 
-local function scan()
-	local pending = 0
-	for _, obj in ipairs(Workspace:GetDescendants()) do
-		if obj:IsA("Seat") and not obj:GetAttribute("BenchPrompt") then
-			configure(obj)
-			pending += 1
-		end
-	end
-	return pending
+Workspace.DescendantAdded:Connect(configure)
+for _, obj in ipairs(Workspace:GetDescendants()) do
+	configure(obj)
 end
-
-task.spawn(function()
-	while true do
-		if scan() == 0 and configured > 0 then break end
-		task.wait(2)
-	end
-end)
-
-Workspace.ChildAdded:Connect(function(obj)
-	if obj:IsA("Seat") then configure(obj) end
-end)
